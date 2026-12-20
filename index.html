@@ -22,6 +22,27 @@ header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:
 <p class="privacy">🔒 <strong>Your file stays in your browser.</strong> It is processed locally and is not uploaded to a server.</p>
 <p class="hint" style="text-align:center">Supports standard WooCommerce product CSV exports · Files are processed locally · Up to 20 MB</p>
 </section>
+<section class="panel" id="converter">
+<div class="eyebrow">Migration tool · Beta</div>
+<h2 style="margin:6px 0 8px">Shopify → WooCommerce CSV converter</h2>
+<p style="color:var(--muted);margin-top:0">Convert Shopify product exports into a WooCommerce-ready CSV. Conversion runs locally in your browser.</p>
+<div class="drop" id="convertDrop">
+<div style="font-size:30px">⇄</div><h2>Choose a Shopify product CSV</h2>
+<p>Export products from Shopify, then select the CSV here.</p>
+<p style="margin-top:16px"><button class="button" id="convertChoose" type="button">Choose Shopify CSV</button><button class="button secondary" id="convertSample" type="button" style="margin-left:8px">Try converter sample</button></p>
+<input id="convertFile" type="file" accept=".csv,text/csv">
+</div>
+<div id="convertResults" style="display:none;margin-top:20px" aria-live="polite">
+<div class="stats">
+<div class="stat"><b id="convertProducts">0</b><span>Products created</span></div>
+<div class="stat"><b id="convertVariations">0</b><span>Variations created</span></div>
+<div class="stat"><b id="convertWarnings">0</b><span>Items to review</span></div>
+</div>
+<div id="convertNotes"></div>
+<div class="actions"><button class="button" id="convertDownload" type="button">Download WooCommerce CSV</button><button class="button secondary" id="convertReset" type="button">Start over</button></div>
+<p class="hint">This beta maps common Shopify fields only. It does not transfer Shopify metafields, market-specific prices, subscription data, app data, or every shipping/tax setting. Review the output and test-import a small sample before using it on a live store.</p>
+</div>
+</section>
 <section class="panel" id="results" aria-live="polite">
 <div class="result-head"><div><div class="eyebrow">Scan complete</div><h2 id="filename">Your CSV report</h2><div class="hint" id="rowcount"></div></div><button class="button secondary" id="reset">Check another file</button></div>
 <div class="stats"><div class="stat"><b id="errors">0</b><span>Errors to review</span></div><div class="stat"><b id="warnings">0</b><span>Warnings</span></div><div class="stat"><b id="passed">0</b><span>Product rows checked</span></div></div>
@@ -169,4 +190,119 @@ $('trySample').onclick=()=>{
 $('file').onchange=e=>handle(e.target.files[0]);$('drop').onclick=e=>{if(e.target.id!=='choose')$('file').click()};$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')};$('drop').ondragleave=()=>$('drop').classList.remove('drag');$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('drag');handle(e.dataTransfer.files[0])};
 $('download').onclick=()=>{if(!parsed)return;download('cleaned-'+fileName,[headers,...parsed.data].map(r=>r.map(csvEscape).join(',')).join('\r\n'))};
 $('report').onclick=()=>download('woocsv-issue-report.csv',['Severity,Row,Issue,Details',...issues.map(x=>[x.level,x.row,x.title,x.detail].map(csvEscape).join(','))].join('\r\n'));
-$('reset').onclick=()=>{$('results').style.display='none';$('file').value='';parsed=null;issues=[];window.scrollTo({top:0,behavior:'smooth'})};</script></body></html>
+$('reset').onclick=()=>{$('results').style.display='none';$('file').value='';parsed=null;issues=[];window.scrollTo({top:0,behavior:'smooth'})};
+let convertedRows=[],convertedHeaders=[];
+const wooHeaders=['Type','SKU','Name','Published','Is featured?','Visibility in catalog','Short description','Description','Tax status','In stock?','Stock','Backorders allowed?','Sold individually?','Regular price','Sale price','Categories','Tags','Images','Parent','Position','Attribute 1 name','Attribute 1 value(s)','Attribute 1 visible','Attribute 1 global','Attribute 2 name','Attribute 2 value(s)','Attribute 2 visible','Attribute 2 global','Attribute 3 name','Attribute 3 value(s)','Attribute 3 visible','Attribute 3 global'];
+function shopifyToWoo(text){
+ const raw=parseCSV(text.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'),detectDelimiter(text));
+ if(raw.length<2)throw Error('The Shopify CSV has no product rows.');
+ const hs=raw[0].map(x=>String(x).trim());
+ const ix={};hs.forEach((h,i)=>ix[h.toLowerCase()]=i);
+ const get=(r,n)=>ix[n.toLowerCase()]===undefined?'':String(r[ix[n.toLowerCase()]]??'').trim();
+ if(ix['title']===undefined||ix['handle']===undefined)throw Error('This does not look like a Shopify product CSV: Handle and Title columns are required.');
+ const groups=new Map();
+ raw.slice(1).forEach((r,i)=>{
+  const handle=get(r,'Handle');
+  if(!handle){return}
+  if(!groups.has(handle))groups.set(handle,[]);
+  groups.get(handle).push({r,line:i+2});
+ });
+ const out=[],notes=[];
+ let productCount=0,variationCount=0;
+ const supported=new Set(['handle','title','body (html)','vendor','type','tags','published','option1 name','option1 value','option2 name','option2 value','option3 name','option3 value','variant sku','variant grams','variant inventory tracker','variant inventory qty','variant inventory policy','variant price','variant compare-at price','variant requires shipping','variant taxable','variant barcode','image src','image alt text','status','gift card','seo title','seo description']);
+ const unknown=hs.filter(h=>!supported.has(h.toLowerCase())&&!/^variant image$/i.test(h));
+ if(unknown.length)notes.push('Not mapped (review separately): '+unknown.slice(0,12).join(', ')+(unknown.length>12?' and '+(unknown.length-12)+' more':''));
+ const push=(obj)=>out.push(wooHeaders.map(h=>obj[h]??''));
+ for(const [handle,items] of groups){
+  const first=items.find(x=>get(x.r,'Title'))||items[0];
+  const base=first.r;
+  const title=get(base,'Title');
+  if(!title){notes.push('Handle "'+handle+'" has no Title; skipped.');continue}
+  const optionNames=[1,2,3].map(n=>get(base,'Option'+n+' Name'));
+  const hasOptions=optionNames.some((n,i)=>n&&items.some(x=>get(x.r,'Option'+(i+1)+' Value')&&get(x.r,'Option'+(i+1)+' Value')!=='Default Title'));
+  const images=[...new Set(items.map(x=>get(x.r,'Image Src')).filter(Boolean))];
+  const variantRows=items.filter(x=>[1,2,3].some(n=>get(x.r,'Option'+n+' Value')&&get(x.r,'Option'+n+' Value')!=='Default Title')||get(x.r,'Variant SKU')||get(x.r,'Variant Price'));
+  const variants=hasOptions?variantRows.filter(x=>[1,2,3].some(n=>get(x.r,'Option'+n+' Value')&&get(x.r,'Option'+n+' Value')!=='Default Title')):[];
+  const productType=hasOptions?'variable':'simple';
+  const pub=get(base,'Published').toLowerCase();
+  const published=pub==='true'||pub==='1'?'1':pub==='false'||pub==='0'?'0':'-1';
+  const invTracker=get(base,'Variant Inventory Tracker').toLowerCase();
+  const invQty=get(base,'Variant Inventory Qty');
+  const common={
+   Type:productType,SKU:get(base,'Variant SKU'),Name:title,Published:published,
+   'Visibility in catalog':'visible','Short description':'',
+   Description:get(base,'Body (HTML)'), 'Tax status':get(base,'Variant Taxable').toLowerCase()==='true'?'taxable':'none',
+   'In stock?':invTracker==='shopify'?(Number(invQty)>0?'1':'0'):'',
+   Stock:invTracker==='shopify'&&invQty!==''?invQty:'',
+   'Backorders allowed?':get(base,'Variant Inventory Policy').toLowerCase()==='continue'?'1':'0',
+   'Regular price':get(base,'Variant Price'),'Sale price':'',
+   Categories:get(base,'Product category')||get(base,'Type'),
+   Tags:get(base,'Tags'),Images:images.join(', '),Position:String(productCount)
+  };
+  const compare=get(base,'Variant Compare-at Price');
+  if(compare&&common['Regular price']&&Number(compare)>Number(common['Regular price'])){
+    common['Regular price']=compare;common['Sale price']=get(base,'Variant Price');
+  }
+  if(hasOptions){
+   for(let n=1;n<=3;n++){
+    const name=optionNames[n-1];
+    if(!name)continue;
+    const vals=[...new Set(variants.map(x=>get(x.r,'Option'+n+' Value')).filter(v=>v&&v!=='Default Title'))];
+    common['Attribute '+n+' name']=name;common['Attribute '+n+' value(s)']=vals.join(', ');
+    common['Attribute '+n+' visible']='1';common['Attribute '+n+' global']='0';
+   }
+  }
+  push(common);productCount++;
+  if(hasOptions){
+   variants.forEach((v,vi)=>{
+    const r=v.r;
+    const row={Type:'variation',SKU:get(r,'Variant SKU'),Name:title+' - '+[1,2,3].map(n=>get(r,'Option'+n+' Value')).filter(v=>v&&v!=='Default Title').join(' / '),Published:published,
+     'Regular price':get(r,'Variant Price'),'Sale price':'','Parent':common.SKU||handle,
+     'In stock?':get(r,'Variant Inventory Tracker').toLowerCase()==='shopify'?(Number(get(r,'Variant Inventory Qty'))>0?'1':'0'):'',
+     Stock:get(r,'Variant Inventory Tracker').toLowerCase()==='shopify'?get(r,'Variant Inventory Qty'):'',
+     'Backorders allowed?':get(r,'Variant Inventory Policy').toLowerCase()==='continue'?'1':'0',
+     'Tax status':get(r,'Variant Taxable').toLowerCase()==='true'?'taxable':'none',Position:String(vi)};
+    const cmp=get(r,'Variant Compare-at Price');
+    if(cmp&&row['Regular price']&&Number(cmp)>Number(row['Regular price'])){row['Sale price']=row['Regular price'];row['Regular price']=cmp;}
+    for(let n=1;n<=3;n++){if(optionNames[n-1]){row['Attribute '+n+' name']=optionNames[n-1];row['Attribute '+n+' value(s)']=get(r,'Option'+n+' Value');row['Attribute '+n+' visible']='1';row['Attribute '+n+' global']='0';}}
+    push(row);variationCount++;
+   });
+   if(!common.SKU)notes.push('Variable product "'+title+'" has no parent SKU. WooCommerce Parent references may need manual adjustment.');
+   if(!variants.length)notes.push('Product "'+title+'" has options but no recognizable variant rows; review manually.');
+  }
+  if(!get(base,'Variant SKU'))notes.push('Product "'+title+'" has no SKU. This is allowed, but assigning unique SKUs can make future updates easier.');
+  if(get(base,'Variant Inventory Tracker').toLowerCase()!=='shopify')notes.push('Inventory is not tracked by Shopify for "'+title+'"; WooCommerce stock quantity was left blank.');
+ }
+ if(!out.length)throw Error('No usable products found. Check that Handle and Title are populated.');
+ return {headers:wooHeaders,rows:out,products:productCount,variations:variationCount,notes};
+}
+function showConversion(file,text){
+ const result=shopifyToWoo(text);convertedHeaders=result.headers;convertedRows=result.rows;
+ $('convertProducts').textContent=result.products;$('convertVariations').textContent=result.variations;$('convertWarnings').textContent=result.notes.length;
+ const box=$('convertNotes');box.innerHTML='';
+ const p=document.createElement('p');p.innerHTML='<strong>Source:</strong> '+file+' · <strong>Output rows:</strong> '+result.rows.length;box.append(p);
+ result.notes.forEach(note=>{const d=document.createElement('div');d.className='issue';const b=document.createElement('span');b.className='pill warning';b.textContent='REVIEW';const t=document.createElement('p');t.textContent=note;d.append(b,t);box.append(d)});
+ if(!result.notes.length){const d=document.createElement('p');d.textContent='No unmapped-field or missing-SKU notes were generated. Still review the CSV before import.';box.append(d)}
+ $('convertResults').style.display='block';$('convertResults').scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('convertChoose').onclick=()=>$('convertFile').click();
+$('convertFile').onchange=e=>{
+ const file=e.target.files[0];if(!file)return;
+ if(file.size>20*1024*1024){alert('This file is over 20 MB.');return}
+ const reader=new FileReader();reader.onload=()=>{try{showConversion(file.name,reader.result)}catch(err){alert('Conversion failed: '+err.message)}};reader.readAsText(file);
+};
+$('convertDrop').ondragover=e=>{e.preventDefault();$('convertDrop').classList.add('drag')};
+$('convertDrop').ondragleave=()=>$('convertDrop').classList.remove('drag');
+$('convertDrop').ondrop=e=>{e.preventDefault();$('convertDrop').classList.remove('drag');const file=e.dataTransfer.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{showConversion(file.name,reader.result)}catch(err){alert('Conversion failed: '+err.message)}};reader.readAsText(file)};
+$('convertSample').onclick=()=>{
+ const sample='Handle,Title,Body (HTML),Vendor,Type,Tags,Published,Option1 Name,Option1 Value,Variant SKU,Variant Inventory Tracker,Variant Inventory Qty,Variant Inventory Policy,Variant Price,Variant Compare-at Price,Variant Taxable,Image Src\nclassic-shirt,Classic Shirt,"<p>Everyday cotton shirt</p>",Acme,Apparel,"cotton,shirt",true,Size,Small,SHIRT-S,shopify,12,deny,19.99,24.99,true,https://example.com/shirt.jpg\nclassic-shirt,,,,,,,,Medium,SHIRT-M,shopify,8,deny,19.99,24.99,true,https://example.com/shirt-back.jpg';
+ try{showConversion('demo-shopify-products.csv',sample)}catch(e){alert(e.message)}
+};
+$('convertDownload').onclick=()=>{
+ if(!convertedRows.length)return;
+ const escape=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const csv=[convertedHeaders,...convertedRows].map(r=>r.map(escape).join(',')).join('\r\n');
+ const blob=new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='shopify-to-woocommerce.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('convertReset').onclick=()=>{$('convertResults').style.display='none';$('convertFile').value='';convertedRows=[];convertedHeaders=[]};
+</script></body></html>
