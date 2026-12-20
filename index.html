@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Check WooCommerce product CSV files for import errors before uploading. Private, browser-based validation.">
-<title>WooCSV Check — Validate WooCommerce Product CSVs</title>
+<title>WooCommerce CSV Import Checker | WooCSV Check</title>
 <style>
 :root{--ink:#17231f;--muted:#66736d;--line:#e2e9e4;--bg:#f6f8f6;--green:#176b4b;--pale:#eaf5ef;--red:#b42318;--amber:#986300}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
@@ -90,6 +90,27 @@ function analyze(data){
   for(const [sku,lines] of skuCounts){
     if(lines.length>1)lines.forEach(line=>add('error',line,'Duplicate SKU: '+sku,'This SKU appears on rows '+lines.join(', ')+'. Confirm whether these rows represent distinct products or variations; each product/variation should have a unique SKU.'));
   }
+}
+
+function scan(text){
+  text=String(text).replace(/^\uFEFF/,'');
+  const raw=parseCSV(text,detectDelimiter(text));
+  if(raw.length<2)throw Error('The file appears to be empty or has no product rows.');
+  const originalHeaderCount=raw[0].length;
+  headers=raw[0].map(x=>String(x).trim());
+  const body=raw.slice(1);
+  const maxCols=Math.max(originalHeaderCount,...body.map(r=>r.length));
+  while(headers.length<maxCols)headers.push('Unmapped extra column '+(headers.length-originalHeaderCount+1));
+  const data=body.map(r=>{
+    const a=[...r];
+    while(a.length<headers.length)a.push('');
+    return a.map(v=>String(v??'').trim());
+  });
+  analyze(data);
+  body.forEach((r,i)=>{
+    if(r.length!==originalHeaderCount)add('error',i+2,'Inconsistent column count','This row contains '+r.length+' fields, while the header contains '+originalHeaderCount+'. Review quoted commas, line breaks, or missing separators.');
+  });
+  return {headers,data};
 }
 function render(result){$('filename').textContent=fileName;$('rowcount').textContent=result.data.length+' product rows · '+headers.length+' columns';$('errors').textContent=issues.filter(x=>x.level==='error').length;$('warnings').textContent=issues.filter(x=>x.level==='warning').length;$('passed').textContent=result.data.length;const box=$('issues');box.innerHTML='';if(!issues.length){const d=document.createElement('div');d.className='issue';d.innerHTML='<span class="pill ok">Looks good</span><div><strong>No common issues found</strong><p>Review the file and test import on a staging store before using it on a live store.</p></div>';box.append(d)}else issues.forEach(x=>{const d=document.createElement('div');d.className='issue';const badge=document.createElement('span');badge.className='pill '+x.level;badge.textContent=x.level.toUpperCase()+' · Row '+x.row;const body=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p');title.textContent=x.title;desc.textContent=x.detail;body.append(title,desc);if(x.field&&Number.isInteger(Number(x.row))){const btn=document.createElement('button');btn.className='button secondary';btn.style.marginTop='8px';btn.style.padding='7px 12px';btn.style.fontSize='13px';btn.textContent='Edit '+x.field;btn.onclick=()=>editCell(Number(x.row)-2,x.field);body.append(btn)}d.append(badge,body);box.append(d)});$('results').style.display='block';$('results').scrollIntoView({behavior:'smooth',block:'start'})}
 function editCell(rowIndex,field){const colIndex=headers.findIndex(h=>h.toLowerCase()===field.toLowerCase());if(colIndex<0||!parsed||!parsed.data[rowIndex])return;const current=parsed.data[rowIndex][colIndex]??'';const next=window.prompt('Enter the correct value for '+field+' (row '+(rowIndex+2)+'). No value will be changed unless you confirm here.',current);if(next===null)return;parsed.data[rowIndex][colIndex]=next.trim();analyze(parsed.data);render(parsed)}
