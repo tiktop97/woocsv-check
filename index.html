@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Check WooCommerce product CSV files for import errors before uploading. Private, browser-based validation.">
+<title>WooCSV Check — Validate WooCommerce Product CSVs</title>
+<style>
+:root{--ink:#17231f;--muted:#66736d;--line:#e2e9e4;--bg:#f6f8f6;--green:#176b4b;--pale:#eaf5ef;--red:#b42318;--amber:#986300}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:1040px;margin:auto;padding:0 24px}.nav{height:70px;display:flex;align-items:center;justify-content:space-between}.brand{font-weight:800;font-size:20px;letter-spacing:-.6px}.brand span{color:var(--green)}.tag{font-size:13px;color:var(--muted)}
+.hero{padding:64px 0 36px;text-align:center}.eyebrow{color:var(--green);font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}.hero h1{font-size:clamp(34px,6vw,54px);line-height:1.08;letter-spacing:-2px;margin:14px auto;max-width:760px}.hero p{color:var(--muted);max-width:650px;margin:0 auto;font-size:18px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 8px 30px #1b35200a;margin:26px auto}.drop{border:2px dashed #b9c9bf;border-radius:14px;padding:42px 18px;text-align:center;background:#fbfdfb;cursor:pointer;transition:.15s}.drop.drag{border-color:var(--green);background:var(--pale)}.drop h2{font-size:20px;margin:8px 0}.drop p{color:var(--muted);margin:5px}.button{border:0;border-radius:9px;background:var(--green);color:#fff;padding:12px 18px;font-weight:700;cursor:pointer;font-size:15px}.button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#edf3ef;color:var(--ink)}input[type=file]{display:none}.privacy{text-align:center;color:var(--muted);font-size:13px;margin:14px 0 0}.privacy strong{color:var(--green)}
+#results{display:none}.result-head{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}.result-head h2{margin:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}.stat{background:#f7f9f7;border:1px solid var(--line);border-radius:12px;padding:15px}.stat b{font-size:28px;display:block}.stat span{font-size:13px;color:var(--muted)}.issue{border-top:1px solid var(--line);padding:15px 2px;display:grid;grid-template-columns:100px 1fr;gap:12px}.pill{font-size:12px;font-weight:800;border-radius:20px;padding:3px 9px;display:inline-block;height:max-content}.error{background:#fff0ee;color:var(--red)}.warning{background:#fff6df;color:var(--amber)}.ok{background:var(--pale);color:var(--green)}.issue p{margin:3px 0;color:var(--muted);font-size:14px}.issue strong{font-size:15px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.hint{font-size:13px;color:var(--muted)}footer{padding:35px 0 55px;color:var(--muted);font-size:13px;text-align:center}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:30px auto 55px}.feature{padding:18px}.feature b{display:block;margin-bottom:5px}.feature p{margin:0;color:var(--muted);font-size:14px}
+@media(max-width:650px){.nav,.wrap{padding:0 16px}.hero{padding:46px 0 24px}.panel{padding:17px}.drop{padding:32px 12px}.stats,.features{grid-template-columns:1fr}.issue{grid-template-columns:1fr;gap:5px}.stat{padding:10px}.stat b{font-size:24px}}
+</style></head>
+<body>
+<header><div class="nav"><div class="brand">WooCSV <span>Check</span></div><div class="tag">A simple pre-import check for WooCommerce</div></div></header>
+<main class="wrap">
+<section class="hero"><div class="eyebrow">WooCommerce CSV validator</div><h1>Catch product CSV problems before import.</h1><p>Check your product export for missing fields, duplicate SKUs and pricing issues. Review the findings, then download a cleaned copy.</p></section>
+<section class="panel">
+<div class="drop" id="drop"><div style="font-size:32px">⇧</div><h2>Drop your WooCommerce CSV here</h2><p>or choose a file from your device</p><p style="margin-top:17px"><button class="button" id="choose">Choose CSV file</button></p><input id="file" type="file" accept=".csv,text/csv"></div>
+<p class="privacy">🔒 <strong>Your file stays in your browser.</strong> It is processed locally and is not uploaded to a server.</p>
+<p class="hint" style="text-align:center">Supports standard WooCommerce product CSV exports. Maximum recommended file size: 20 MB.</p>
+</section>
+<section class="panel" id="results" aria-live="polite">
+<div class="result-head"><div><div class="eyebrow">Scan complete</div><h2 id="filename">Your CSV report</h2><div class="hint" id="rowcount"></div></div><button class="button secondary" id="reset">Check another file</button></div>
+<div class="stats"><div class="stat"><b id="errors">0</b><span>Errors to review</span></div><div class="stat"><b id="warnings">0</b><span>Warnings</span></div><div class="stat"><b id="passed">0</b><span>Rows checked</span></div></div>
+<div id="issues"></div>
+<div class="actions"><button class="button" id="download">Download cleaned CSV</button><button class="button secondary" id="report">Download issue report</button></div>
+<p class="hint">The cleaned file only applies safe whitespace trimming to header and cell values. It does not invent product data or silently change prices/SKUs. Review all findings before importing.</p>
+</section>
+<section class="features"><div class="feature"><b>Private by design</b><p>CSV parsing and checks happen locally in this browser tab.</p></div><div class="feature"><b>Practical checks</b><p>Find missing names, duplicate SKUs, invalid prices and common field issues.</p></div><div class="feature"><b>You stay in control</b><p>Review issues and download your cleaned copy. No automatic changes to product data.</p></div></section>
+</main>
+<footer>WooCSV Check · Independent utility, not affiliated with or endorsed by WooCommerce.</footer>
+<script>
+const $=id=>document.getElementById(id);let parsed=null,issues=[],headers=[],fileName='products.csv';
+function parseCSV(text,delimiter){
+ const rows=[];let row=[],field='',quoted=false;
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}
+  else if(c==='"'&&field==='')quoted=true;
+  else if(c===delimiter){row.push(field);field=''}
+  else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}
+  else field+=c;
+ }
+ if(field.length||row.length){row.push(field.replace(/\r$/,''));rows.push(row)}
+ return rows.filter(r=>!(r.length===1&&r[0]===''));
+}
+function detectDelimiter(s){const line=(s.split(/\r?\n/).find(x=>x.trim())||'');let best=',',max=-1;for(const d of [',',';','\t']){let n=0,q=false;for(const c of line){if(c==='"')q=!q;else if(c===d&&!q)n++}if(n>max){max=n;best=d}}return best}
+function add(level,row,title,detail){issues.push({level,row,title,detail})}
+function scan(text){
+ text=text.replace(/^\uFEFF/,'');const delim=detectDelimiter(text);const raw=parseCSV(text,delim);
+ if(raw.length<2)throw Error('The file appears to be empty or has no product rows.');
+ headers=raw[0].map(x=>x.trim());const data=raw.slice(1).map(r=>{const a=[...r];while(a.length<headers.length)a.push('');return a.slice(0,headers.length).map(v=>v.trim())});
+ const index={};headers.forEach((h,i)=>index[h.toLowerCase()]=i);
+ const col=n=>index[n.toLowerCase()];const required=['Name','Type'];required.forEach(n=>{if(col(n)===undefined)add('error','—','Missing column: '+n,'This is a commonly expected WooCommerce product field. Check your export format before importing.')});
+ const skuCounts=new Map();
+ data.forEach((r,i)=>{const line=i+2;const get=n=>col(n)===undefined?'':r[col(n)];
+  if(col('Name')!==undefined&&!get('Name'))add('error',line,'Product name is empty','Add a product name in WooCommerce or your source data.');
+  const sku=get('SKU');if(sku){skuCounts.set(sku,(skuCounts.get(sku)||[]).concat(line))}
+  for(const p of ['Regular price','Sale price']){const v=get(p);if(v&&(!/^\d+(\.\d+)?$/.test(v)||!Number.isFinite(Number(v))))add('error',line,'Invalid '+p.toLowerCase(),'Value "'+v+'" is not a non-negative number. Check the source price.')}
+  const regular=get('Regular price'),sale=get('Sale price');if(regular&&sale&&Number(sale)>Number(regular))add('warning',line,'Sale price exceeds regular price','Confirm that the sale and regular prices are the right way around.');
+  if(col('Published')!==undefined&&get('Published')&&!['0','1'].includes(get('Published')))add('warning',line,'Unusual Published value','Expected 1 or 0; found "'+get('Published')+'".');
+  if(col('Type')!==undefined&&get('Type')&&!['simple','variable','grouped','external','variation'].includes(get('Type').toLowerCase()))add('warning',line,'Unrecognized product type','Review type "'+get('Type')+'".');
+  if(col('Images')!==undefined&&!get('Images')&&['simple','variation'].includes((get('Type')||'simple').toLowerCase()))add('warning',line,'No product image listed','Add an image URL if this product should have an image.');
+ });
+ for(const [sku,lines] of skuCounts)if(lines.length>1)lines.forEach(line=>add('error',line,'Duplicate SKU: '+sku,'This SKU appears on multiple rows ('+lines.join(', ')+'). Make SKUs unique where required.'));
+ return {headers,data};
+}
+function render(result){$('filename').textContent=fileName;$('rowcount').textContent=result.data.length+' product rows · '+headers.length+' columns';const ec=issues.filter(x=>x.level==='error').length,wc=issues.filter(x=>x.level==='warning').length;$('errors').textContent=ec;$('warnings').textContent=wc;$('passed').textContent=result.data.length;
+ const box=$('issues');box.innerHTML='';if(!issues.length){box.innerHTML='<div class="issue"><span class="pill ok">Looks good</span><div><strong>No common issues found</strong><p>This check cannot guarantee that WooCommerce will accept every field. Review your data and test import on a staging store first.</p></div></div>'}
+ else issues.forEach(x=>{const d=document.createElement('div');d.className='issue';const badge=document.createElement('span');badge.className='pill '+x.level;badge.textContent=x.level.toUpperCase()+' · Row '+x.row;const body=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p');title.textContent=x.title;desc.textContent=x.detail;body.append(title,desc);d.append(badge,body);box.append(d)});
+ $('results').style.display='block';$('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function csvEscape(v){v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function download(name,content){const blob=new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+function handle(file){if(!file)return;if(!/\.csv$/i.test(file.name)&&file.type!=='text/csv'){alert('Please choose a .csv file.');return}if(file.size>20*1024*1024){alert('This file is over 20 MB. Try a smaller export.');return}fileName=file.name;const reader=new FileReader();reader.onload=()=>{try{parsed=scan(reader.result);render(parsed)}catch(e){alert('Could not read this CSV: '+e.message)}};reader.onerror=()=>alert('The file could not be read.');reader.readAsText(file)}
+$('choose').onclick=()=> $('file').click();$('file').onchange=e=>handle(e.target.files[0]);$('drop').onclick=e=>{if(e.target.id!=='choose')$('file').click()};$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')};$('drop').ondragleave=()=>$('drop').classList.remove('drag');$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('drag');handle(e.dataTransfer.files[0])};
+$('download').onclick=()=>{if(!parsed)return;download('cleaned-'+fileName,[headers,...parsed.data].map(r=>r.map(csvEscape).join(',')).join('\r\n'))};
+$('report').onclick=()=>download('woocsv-issue-report.csv',['Severity,Row,Issue,Details',...issues.map(x=>[x.level,x.row,x.title,x.detail].map(csvEscape).join(','))].join('\r\n'));
+$('reset').onclick=()=>{$('results').style.display='none';$('file').value='';parsed=null;issues=[];window.scrollTo({top:0,behavior:'smooth'})};
+</script></body></html>
