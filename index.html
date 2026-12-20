@@ -54,7 +54,7 @@ function analyze(data){
   const skuCounts=new Map();
   const allowedTypes=['simple','variable','grouped','external','variation','virtual','downloadable'];
   const allowedPublished=['-1','0','1','2'];
-  const boolHeaders=/^(is featured\\?|in stock\\?|backorders allowed\\?|sold individually\\?|reviews allowed\\?|attribute \\d+ (visible|global))$/i;
+  const boolHeaders=/^(is featured\?|in stock\?|backorders allowed\?|sold individually\?|reviews allowed\?|attribute \d+ (visible|global))$/i;
   data.forEach((r,i)=>{
     const line=i+2;
     const get=n=>col(n)===undefined?'':String(r[col(n)]??'').trim();
@@ -65,15 +65,15 @@ function analyze(data){
     if(sku)skuCounts.set(sku,(skuCounts.get(sku)||[]).concat(line));
     for(const p of ['Regular price','Sale price']){
       const v=get(p);
-      if(v&&(!/^\\d+(\\.\\d+)?$/.test(v)||!Number.isFinite(Number(v))))add('error',line,'Invalid '+p.toLowerCase(),'Value "'+v+'" is not a valid non-negative decimal number. Enter the correct price.',p);
+      if(v&&(!/^\d+(\.\d+)?$/.test(v)||!Number.isFinite(Number(v))))add('error',line,'Invalid '+p.toLowerCase(),'Value "'+v+'" is not a valid non-negative decimal number. Enter the correct price.',p);
     }
     const regular=get('Regular price'),sale=get('Sale price');
-    if(regular&&sale&&/^\\d+(\\.\\d+)?$/.test(regular)&&/^\\d+(\\.\\d+)?$/.test(sale)&&Number(sale)>Number(regular))add('warning',line,'Sale price exceeds regular price','Confirm that the sale price is intended to be higher than the regular price.','Sale price');
+    if(regular&&sale&&/^\d+(\.\d+)?$/.test(regular)&&/^\d+(\.\d+)?$/.test(sale)&&Number(sale)>Number(regular))add('warning',line,'Sale price exceeds regular price','Confirm that the sale price is intended to be higher than the regular price.','Sale price');
     const published=get('Published');
     if(published&&!allowedPublished.includes(published))add('error',line,'Invalid Published value','WooCommerce accepts 1 (published), 0 (private), -1 (draft), or 2 (pending review).','Published');
     if(type==='variation'&&!get('Parent'))add('error',line,'Variation has no parent','A variation row needs a Parent reference to its variable product (SKU or id:123).','Parent');
     if(type==='variable'){
-      const attrNames=headers.filter(h=>/^Attribute \\d+ name$/i.test(h));
+      const attrNames=headers.filter(h=>/^Attribute \d+ name$/i.test(h));
       const hasAttribute=attrNames.some(h=>{const j=headers.indexOf(h);return String(r[j]??'').trim()!==''});
       if(!hasAttribute)add('warning',line,'Variable product has no attribute name','Variable products normally need attributes such as Size or Color to define their variations.');
     }
