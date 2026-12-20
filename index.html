@@ -193,7 +193,7 @@ $('download').onclick=()=>{if(!parsed)return;download('cleaned-'+fileName,[heade
 $('report').onclick=()=>download('woocsv-issue-report.csv',['Severity,Row,Issue,Details',...issues.map(x=>[x.level,x.row,x.title,x.detail].map(csvEscape).join(','))].join('\r\n'));
 $('reset').onclick=()=>{$('results').style.display='none';$('file').value='';parsed=null;issues=[];window.scrollTo({top:0,behavior:'smooth'})};
 let convertedRows=[],convertedHeaders=[];
-const wooHeaders=['Type','SKU','Name','Published','Is featured?','Visibility in catalog','Short description','Description','Tax status','In stock?','Stock','Backorders allowed?','Sold individually?','Regular price','Sale price','Categories','Tags','Images','Parent','Position','Attribute 1 name','Attribute 1 value(s)','Attribute 1 visible','Attribute 1 global','Attribute 2 name','Attribute 2 value(s)','Attribute 2 visible','Attribute 2 global','Attribute 3 name','Attribute 3 value(s)','Attribute 3 visible','Attribute 3 global'];
+const wooHeaders=['Type','SKU','Name','Published','Is featured?','Visibility in catalog','Short description','Description','Tax status','In stock?','Stock','Backorders allowed?','Sold individually?','Regular price','Sale price','Categories','Tags','Images','Parent','Position','Attribute 1 name','Attribute 1 value(s)','Attribute 1 visible','Attribute 1 global','Attribute 2 name','Attribute 2 value(s)','Attribute 2 visible','Attribute 2 global','Attribute 3 name','Attribute 3 value(s)','Attribute 3 visible','Attribute 3 global','GTIN, UPC, EAN, or ISBN'];
 function shopifyToWoo(text){
  const raw=parseCSV(text.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'),detectDelimiter(text));
  if(raw.length<2)throw Error('The Shopify CSV has no product rows.');
@@ -244,7 +244,7 @@ function shopifyToWoo(text){
     return candidate;
    })(),Name:title,Published:published,
    'Visibility in catalog':'visible','Short description':'',
-   Description:get(base,'Body (HTML)'), 'Tax status':get(base,'Variant Taxable').toLowerCase()==='true'?'taxable':get(base,'Variant Taxable').toLowerCase()==='false'?'none':'',
+   Description:get(base,'Body (HTML)'), 'GTIN, UPC, EAN, or ISBN':get(base,'Variant Barcode'), 'Tax status':get(base,'Variant Taxable').toLowerCase()==='true'?'taxable':get(base,'Variant Taxable').toLowerCase()==='false'?'none':'',
    'In stock?':hasOptions?'':(invTracker==='shopify'?(Number(invQty)>0?'1':'0'):''),
    Stock:hasOptions?'':(invTracker==='shopify'&&invQty!==''?invQty:''),
    'Backorders allowed?':hasOptions?'':(get(base,'Variant Inventory Policy').toLowerCase()==='continue'?'1':get(base,'Variant Inventory Policy').toLowerCase()==='deny'?'0':''),
@@ -270,7 +270,7 @@ function shopifyToWoo(text){
    variants.forEach((v,vi)=>{
     const r=v.r;
     const row={Type:'variation',SKU:get(r,'Variant SKU'),Name:title+' - '+[1,2,3].map(n=>get(r,'Option'+n+' Value')).filter(v=>v&&v!=='Default Title').join(' / '),Published:published,
-     'Regular price':get(r,'Variant Price'),'Sale price':'','Parent':common.SKU||handle,
+     'Regular price':get(r,'Variant Price'),'Sale price':'','Parent':common.SKU||handle,'GTIN, UPC, EAN, or ISBN':get(r,'Variant Barcode'),
      'In stock?':get(r,'Variant Inventory Tracker').toLowerCase()==='shopify'?(Number(get(r,'Variant Inventory Qty'))>0?'1':'0'):'',
      Stock:get(r,'Variant Inventory Tracker').toLowerCase()==='shopify'?get(r,'Variant Inventory Qty'):'',
      'Backorders allowed?':get(r,'Variant Inventory Policy').toLowerCase()==='continue'?'1':get(r,'Variant Inventory Policy').toLowerCase()==='deny'?'0':'',
@@ -287,6 +287,9 @@ function shopifyToWoo(text){
   if(get(base,'Variant Inventory Tracker').toLowerCase()!=='shopify')notes.push('Inventory is not tracked by Shopify for "'+title+'"; WooCommerce stock quantity was left blank.');
  }
  if(!out.length)throw Error('No usable products found. Check that Handle and Title are populated.');
+ const skuRows=new Map();
+ out.forEach((row,i)=>{const sku=String(row[1]||'').trim();if(sku)skuRows.set(sku,(skuRows.get(sku)||[]).concat(i+2));});
+ for(const [sku,lines] of skuRows){if(lines.length>1)notes.push('Duplicate SKU in converted output: "'+sku+'" appears on output rows '+lines.join(', ')+'. Correct this before importing.');}
  return {headers:wooHeaders,rows:out,products:productCount,variations:variationCount,notes};
 }
 function showConversion(file,text){
