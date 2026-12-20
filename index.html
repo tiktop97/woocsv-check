@@ -39,6 +39,12 @@ header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:
 <div class="stat"><b id="convertWarnings">0</b><span>Items to review</span></div>
 </div>
 <div id="convertNotes"></div>
+<div id="convertMappingPanel" style="display:none;margin:18px 0;padding:16px;border:1px solid var(--border);border-radius:12px">
+<h3 style="margin-top:0">Optional field mapping</h3>
+<p class="hint">Map additional Shopify columns to WooCommerce fields. Unmapped columns remain listed in the review report.</p>
+<div id="convertMappingRows"></div>
+<button class="button secondary" id="convertApplyMappings" type="button">Apply field mappings</button>
+</div>
 <div id="convertPreview" style="margin:18px 0;overflow:auto"></div>
 <div class="actions"><button class="button" id="convertDownload" type="button">Download WooCommerce CSV</button><button class="button secondary" id="convertReset" type="button">Start over</button></div>
 <p class="hint">This beta maps common Shopify fields only. It does not transfer Shopify metafields, market-specific prices, subscription data, app data, or every shipping/tax setting. Review the output and test-import a small sample before using it on a live store.</p>
@@ -194,7 +200,7 @@ $('report').onclick=()=>download('woocsv-issue-report.csv',['Severity,Row,Issue,
 $('reset').onclick=()=>{$('results').style.display='none';$('file').value='';parsed=null;issues=[];window.scrollTo({top:0,behavior:'smooth'})};
 let convertedRows=[],convertedHeaders=[];
 const wooHeaders=['Type','SKU','Name','Published','Is featured?','Visibility in catalog','Short description','Description','Tax status','In stock?','Stock','Backorders allowed?','Sold individually?','Regular price','Sale price','Categories','Tags','Images','Parent','Position','Attribute 1 name','Attribute 1 value(s)','Attribute 1 visible','Attribute 1 global','Attribute 2 name','Attribute 2 value(s)','Attribute 2 visible','Attribute 2 global','Attribute 3 name','Attribute 3 value(s)','Attribute 3 visible','Attribute 3 global','GTIN, UPC, EAN, or ISBN'];
-function shopifyToWoo(text){
+function shopifyToWoo(text,customMappings=[]){
  const raw=parseCSV(text.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'),detectDelimiter(text));
  if(raw.length<2)throw Error('The Shopify CSV has no product rows.');
  const hs=raw[0].map(x=>String(x).trim());
@@ -213,7 +219,8 @@ function shopifyToWoo(text){
  const generatedParentSkus=new Set();
  let productCount=0,variationCount=0;
  const supported=new Set(['handle','title','body (html)','tags','published','status','option1 name','option1 value','option2 name','option2 value','option3 name','option3 value','variant sku','variant grams','variant inventory tracker','variant inventory qty','variant inventory policy','variant price','variant compare-at price','variant requires shipping','variant taxable','variant barcode','image src','image alt text','status','gift card','seo title','seo description']);
- const unknown=hs.filter(h=>!supported.has(h.toLowerCase())&&!/^variant image$/i.test(h));
+ const mappedSources=new Set(customMappings.map(m=>m.source.toLowerCase()));
+ const unknown=hs.filter(h=>!supported.has(h.toLowerCase())&&!mappedSources.has(h.toLowerCase())&&!/^variant image$/i.test(h));
  if(unknown.length)notes.push('Not mapped (review separately): '+unknown.slice(0,12).join(', ')+(unknown.length>12?' and '+(unknown.length-12)+' more':'')+'. Shopify product categories and vendor/brand values need review or a custom mapping; they are not copied into WooCommerce categories automatically.');
  const push=(obj)=>out.push(wooHeaders.map(h=>obj[h]??''));
  for(const [handle,items] of groups){
@@ -265,6 +272,7 @@ function shopifyToWoo(text){
     common['Attribute '+n+' visible']='1';common['Attribute '+n+' global']='0';
    }
   }
+  customMappings.filter(m=>m.target&&m.source&&!/^variant /.test(m.source.toLowerCase())).forEach(m=>{common[m.target]=get(base,m.source);});
   push(common);productCount++;
   if(hasOptions){
    variants.forEach((v,vi)=>{
@@ -275,6 +283,9 @@ function shopifyToWoo(text){
      Stock:get(r,'Variant Inventory Tracker').toLowerCase()==='shopify'?get(r,'Variant Inventory Qty'):'',
      'Backorders allowed?':get(r,'Variant Inventory Policy').toLowerCase()==='continue'?'1':get(r,'Variant Inventory Policy').toLowerCase()==='deny'?'0':'',
      'Tax status':get(r,'Variant Taxable').toLowerCase()==='true'?'taxable':get(r,'Variant Taxable').toLowerCase()==='false'?'none':'',Position:String(vi)};
+    customMappings.filter(m=>m.target&&m.source).forEach(m=>{
+     if(/^variant /.test(m.source.toLowerCase()))row[m.target]=get(r,m.source);
+    });
     const cmp=get(r,'Variant Compare-at Price');
     if(cmp&&row['Regular price']&&Number(cmp)>Number(row['Regular price'])){row['Sale price']=row['Regular price'];row['Regular price']=cmp;}
     for(let n=1;n<=3;n++){if(optionNames[n-1]){row['Attribute '+n+' name']=optionNames[n-1];row['Attribute '+n+' value(s)']=get(r,'Option'+n+' Value');row['Attribute '+n+' visible']='1';row['Attribute '+n+' global']='0';}}
@@ -292,8 +303,34 @@ function shopifyToWoo(text){
  for(const [sku,lines] of skuRows){if(lines.length>1)notes.push('Duplicate SKU in converted output: "'+sku+'" appears on output rows '+lines.join(', ')+'. Correct this before importing.');}
  return {headers:wooHeaders,rows:out,products:productCount,variations:variationCount,notes};
 }
-function showConversion(file,text){
- const result=shopifyToWoo(text);convertedHeaders=result.headers;convertedRows=result.rows;
+let lastConversionText='',lastConversionFile='';
+const mappingTargets=['Categories','Tags','Short description','Description','Weight (kg)','Length (cm)','Width (cm)','Height (cm)','Shipping class','Attribute 1 name','Attribute 1 value(s)','Attribute 2 name','Attribute 2 value(s)','Attribute 3 name','Attribute 3 value(s)'];
+function renderMappingChoices(text){
+ const raw=parseCSV(text.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'),detectDelimiter(text));
+ const hs=(raw[0]||[]).map(x=>String(x).trim());
+ const candidates=hs.filter(h=>!['Handle','Title','Body (HTML)','Tags','Published','Status','Option1 Name','Option1 Value','Option2 Name','Option2 Value','Option3 Name','Option3 Value','Variant SKU','Variant Price','Variant Compare-at Price','Variant Inventory Tracker','Variant Inventory Qty','Variant Inventory Policy','Variant Taxable','Variant Barcode','Image Src'].includes(h));
+ const panel=$('convertMappingPanel'),rows=$('convertMappingRows');rows.innerHTML='';
+ if(!candidates.length){panel.style.display='none';return}
+ candidates.forEach(source=>{
+  const line=document.createElement('div');line.style.display='grid';line.style.gridTemplateColumns='minmax(0,1fr) minmax(0,1fr)';line.style.gap='10px';line.style.margin='8px 0';
+  const label=document.createElement('label');label.textContent=source;label.style.alignSelf='center';
+  const select=document.createElement('select');select.dataset.source=source;select.style.width='100%';select.style.padding='9px';select.style.borderRadius='8px';
+  const none=document.createElement('option');none.value='';none.textContent='Do not map';select.append(none);
+  mappingTargets.forEach(target=>{const op=document.createElement('option');op.value=target;op.textContent=target;select.append(op)});
+  if(/^vendor$/i.test(source))select.value='Tags';
+  if(/^product category$/i.test(source)||/^type$/i.test(source))select.value='Categories';
+  if(/^variant grams$/i.test(source))select.value='Weight (kg)';
+  line.append(label,select);rows.append(line);
+ });
+ panel.style.display='block';
+}
+function readCustomMappings(){
+ return [...$('convertMappingRows').querySelectorAll('select')].filter(s=>s.value).map(s=>({source:s.dataset.source,target:s.value}));
+}
+function showConversion(file,text,mappings=[]){
+ lastConversionText=text;lastConversionFile=file;
+ const result=shopifyToWoo(text,mappings);convertedHeaders=result.headers;convertedRows=result.rows;
+ renderMappingChoices(text);
  $('convertProducts').textContent=result.products;$('convertVariations').textContent=result.variations;$('convertWarnings').textContent=result.notes.length;
  const box=$('convertNotes');box.innerHTML='';
  const p=document.createElement('p');const strong=document.createElement('strong');strong.textContent='Source: ';p.append(strong,document.createTextNode(file+' · Output rows: '+result.rows.length));box.append(p);
@@ -311,6 +348,7 @@ function showConversion(file,text){
  table.append(tbody);wrap.append(table);preview.append(wrap);
  $('convertResults').style.display='block';$('convertResults').scrollIntoView({behavior:'smooth',block:'start'});
 }
+$('convertApplyMappings').onclick=()=>{try{showConversion(lastConversionFile,lastConversionText,readCustomMappings())}catch(e){alert('Mapping failed: '+e.message)}};
 $('convertChoose').onclick=()=>$('convertFile').click();
 $('convertFile').onchange=e=>{
  const file=e.target.files[0];if(!file)return;
