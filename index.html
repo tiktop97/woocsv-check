@@ -339,8 +339,10 @@ function showConversion(file,text,mappings=[]){
  const result=shopifyToWoo(text,mappings);convertedHeaders=result.headers;convertedRows=result.rows;
  renderMappingChoices(text,mappings);
  $('convertProducts').textContent=result.products;$('convertVariations').textContent=result.variations;$('convertWarnings').textContent=result.notes.length;
- const summary=$('convertMappingSummary');summary.textContent='Field coverage: '+result.mappedColumns.length+' source columns mapped or recognized · '+result.unmappedColumns.length+' need review'+(mappings.length?' · Custom mappings applied: '+mappings.length:'');
- if(result.unmappedColumns.length){const list=document.createElement('div');list.textContent='Unmapped source columns: '+result.unmappedColumns.join(', ');summary.append(document.createElement('br'),list);}
+ const summary=$('convertMappingSummary');summary.innerHTML='';
+ const coverage=document.createElement('div');coverage.textContent='Field coverage: '+result.mappedColumns.length+' source columns mapped or recognized · '+result.unmappedColumns.length+' need review';summary.append(coverage);
+ if(mappings.length){const mapped=document.createElement('div');mapped.textContent='Custom mappings: '+mappings.map(m=>m.source+' → '+m.target).join(' · ');summary.append(mapped);}
+ if(result.unmappedColumns.length){const list=document.createElement('div');list.textContent='Unmapped source columns: '+result.unmappedColumns.join(', ');summary.append(list);}
  const box=$('convertNotes');box.innerHTML='';
  const p=document.createElement('p');const strong=document.createElement('strong');strong.textContent='Source: ';p.append(strong,document.createTextNode(file+' · Output rows: '+result.rows.length));box.append(p);
  result.notes.forEach(note=>{const d=document.createElement('div');d.className='issue';const b=document.createElement('span');b.className='pill warning';b.textContent='REVIEW';const t=document.createElement('p');t.textContent=note;d.append(b,t);box.append(d)});
