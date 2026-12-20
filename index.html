@@ -16,11 +16,11 @@ header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:
 <body>
 <header><div class="nav"><div class="brand">WooCSV <span>Check</span></div><div class="tag">Private pre-import quality checks for WooCommerce</div></div></header>
 <main class="wrap">
-<section class="hero"><div class="eyebrow">WooCommerce CSV validator</div><h1>Catch product CSV problems before import.</h1><p>Catch import risks before they reach your store. Validate product types, status values, prices, variations and CSV structure — privately in your browser.</p></section>
+<section class="hero"><div class="eyebrow">WooCommerce CSV validator</div><h1>Know what could go wrong before importing products.</h1><p>Upload your WooCommerce CSV to find product, price, SKU and variation issues before they affect your store. Review every finding before downloading a copy.</p></section>
 <section class="panel">
-<div class="drop" id="drop"><div style="font-size:32px">⇧</div><h2>Drop your WooCommerce CSV here</h2><p>or choose a file from your device</p><p style="margin-top:17px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap"><button class="button" id="choose">Choose CSV file</button><button class="button secondary" id="trySample" type="button">Try sample report</button></p><input id="file" type="file" accept=".csv,text/csv"></div>
+<div class="drop" id="drop"><div style="font-size:32px">⇧</div><h2>Check a WooCommerce product CSV</h2><p>Drag your file here, or choose it from your device.</p><p style="margin-top:17px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap"><button class="button" id="choose">Choose CSV file</button><button class="button secondary" id="trySample" type="button">Try sample report</button></p><input id="file" type="file" accept=".csv,text/csv"></div>
 <p class="privacy">🔒 <strong>Your file stays in your browser.</strong> It is processed locally and is not uploaded to a server.</p>
-<p class="hint" style="text-align:center">Supports standard WooCommerce product CSV exports · Files are processed locally · Up to 20 MB</p>
+<p class="hint" style="text-align:center">WooCommerce product CSV · Up to 20 MB · No account required</p>
 </section>
 <section class="panel" id="converter">
 <div class="eyebrow">Migration tool · Beta</div>
@@ -53,12 +53,12 @@ header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:
 </section>
 <section class="panel" id="results" aria-live="polite">
 <div class="result-head"><div><div class="eyebrow">Scan complete</div><h2 id="filename">Your CSV report</h2><div class="hint" id="rowcount"></div></div><button class="button secondary" id="reset">Check another file</button></div>
-<div class="stats"><div class="stat"><b id="errors">0</b><span>Errors to review</span></div><div class="stat"><b id="warnings">0</b><span>Warnings</span></div><div class="stat"><b id="passed">0</b><span>Product rows checked</span></div></div>
+<div class="stats"><div class="stat"><b id="errors">0</b><span>Errors to review</span></div><div class="stat"><b id="warnings">0</b><span>Warnings</span></div><div class="stat"><b id="passed">0</b><span>Product rows scanned</span></div></div>
 <div id="issues"></div>
-<div class="actions"><button class="button" id="download">Download cleaned CSV</button><button class="button secondary" id="report">Download issue report</button></div>
-<p class="hint">The cleaned file only applies safe whitespace trimming to header and cell values. It does not invent product data or silently change prices/SKUs. Review all findings before importing.</p>
+<div class="actions"><button class="button" id="download">Download reviewed copy</button><button class="button secondary" id="report">Download issue report</button></div>
+<p class="hint">Your original cell contents are preserved. Only edits you explicitly confirm in the report are applied. This tool does not guarantee that WooCommerce will accept every file; test on a staging store first.</p>
 </section>
-<section class="features"><div class="feature"><b>Private by design</b><p>CSV parsing and checks happen locally in this browser tab.</p></div><div class="feature"><b>Practical checks</b><p>Check WooCommerce field values, variation relationships, duplicate SKUs and malformed rows.</p></div><div class="feature"><b>You stay in control</b><p>Review issues and download your cleaned copy. No automatic changes to product data.</p></div></section>
+<section class="features"><div class="feature"><b>Private by design</b><p>CSV parsing and checks happen locally in this browser tab.</p></div><div class="feature"><b>Practical checks</b><p>Check WooCommerce field values, variation relationships, duplicate SKUs and malformed rows.</p></div><div class="feature"><b>Your data stays intact</b><p>Original cell contents are preserved. You choose whether to edit flagged values.</p></div></section>
 </main>
 <footer>WooCSV Check · Independent utility, not affiliated with or endorsed by WooCommerce.</footer>
 <script>
@@ -176,7 +176,7 @@ function scan(text){
   const data=body.map(r=>{
     const a=[...r];
     while(a.length<headers.length)a.push('');
-    return a.map(v=>String(v??'').trim());
+    return a.map(v=>String(v??''));
   });
   analyze(data);
   body.forEach((r,i)=>{
@@ -185,7 +185,7 @@ function scan(text){
   return {headers,data};
 }
 function render(result){$('filename').textContent=fileName;$('rowcount').textContent=result.data.length+' product rows · '+headers.length+' columns';$('errors').textContent=issues.filter(x=>x.level==='error').length;$('warnings').textContent=issues.filter(x=>x.level==='warning').length;$('passed').textContent=result.data.length;const box=$('issues');box.innerHTML='';if(!issues.length){const d=document.createElement('div');d.className='issue';d.innerHTML='<span class="pill ok">Looks good</span><div><strong>No common issues found</strong><p>Review the file and test import on a staging store before using it on a live store.</p></div>';box.append(d)}else issues.forEach(x=>{const d=document.createElement('div');d.className='issue';const badge=document.createElement('span');badge.className='pill '+x.level;badge.textContent=x.level.toUpperCase()+' · Row '+x.row;const body=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p');title.textContent=x.title;desc.textContent=x.detail;body.append(title,desc);if(x.field&&Number.isInteger(Number(x.row))){const btn=document.createElement('button');btn.className='button secondary';btn.style.marginTop='8px';btn.style.padding='7px 12px';btn.style.fontSize='13px';btn.textContent='Edit '+x.field;btn.onclick=()=>editCell(Number(x.row)-2,x.field);body.append(btn)}d.append(badge,body);box.append(d)});$('results').style.display='block';$('results').scrollIntoView({behavior:'smooth',block:'start'})}
-function editCell(rowIndex,field){const colIndex=headers.findIndex(h=>h.toLowerCase()===field.toLowerCase());if(colIndex<0||!parsed||!parsed.data[rowIndex])return;const current=parsed.data[rowIndex][colIndex]??'';const next=window.prompt('Enter the correct value for '+field+' (row '+(rowIndex+2)+'). No value will be changed unless you confirm here.',current);if(next===null)return;parsed.data[rowIndex][colIndex]=next.trim();analyze(parsed.data);render(parsed)}
+function editCell(rowIndex,field){const colIndex=headers.findIndex(h=>h.toLowerCase()===field.toLowerCase());if(colIndex<0||!parsed||!parsed.data[rowIndex])return;const current=parsed.data[rowIndex][colIndex]??'';const next=window.prompt('Enter the correct value for '+field+' (row '+(rowIndex+2)+'). No value will be changed unless you confirm here.',current);if(next===null)return;parsed.data[rowIndex][colIndex]=next;analyze(parsed.data);render(parsed)}
 function csvEscape(v){v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function download(name,content){const blob=new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function handle(file){if(!file)return;if(!/\.csv$/i.test(file.name)&&file.type!=='text/csv'){alert('Please choose a .csv file.');return}if(file.size>20*1024*1024){alert('This file is over 20 MB. Try a smaller export.');return}fileName=file.name;const reader=new FileReader();reader.onload=()=>{try{parsed=scan(reader.result);render(parsed)}catch(e){alert('Could not read this CSV: '+e.message)}};reader.onerror=()=>alert('The file could not be read.');reader.readAsText(file)}
@@ -196,7 +196,7 @@ $('trySample').onclick=()=>{
   try{parsed=scan(sample);render(parsed)}catch(e){alert('Demo could not run: '+e.message)}
 };
 $('file').onchange=e=>handle(e.target.files[0]);$('drop').onclick=e=>{if(e.target.id!=='choose')$('file').click()};$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')};$('drop').ondragleave=()=>$('drop').classList.remove('drag');$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('drag');handle(e.dataTransfer.files[0])};
-$('download').onclick=()=>{if(!parsed)return;download('cleaned-'+fileName,[headers,...parsed.data].map(r=>r.map(csvEscape).join(',')).join('\r\n'))};
+$('download').onclick=()=>{if(!parsed)return;download('reviewed-'+fileName,[headers,...parsed.data].map(r=>r.map(csvEscape).join(',')).join('\r\n'))};
 $('report').onclick=()=>download('woocsv-issue-report.csv',['Severity,Row,Issue,Details',...issues.map(x=>[x.level,x.row,x.title,x.detail].map(csvEscape).join(','))].join('\r\n'));
 $('reset').onclick=()=>{$('results').style.display='none';$('file').value='';parsed=null;issues=[];window.scrollTo({top:0,behavior:'smooth'})};
 let convertedRows=[],convertedHeaders=[];
