@@ -162,7 +162,7 @@ function download(name,content){const blob=new Blob(['\uFEFF',content],{type:'te
 function handle(file){if(!file)return;if(!/\.csv$/i.test(file.name)&&file.type!=='text/csv'){alert('Please choose a .csv file.');return}if(file.size>20*1024*1024){alert('This file is over 20 MB. Try a smaller export.');return}fileName=file.name;const reader=new FileReader();reader.onload=()=>{try{parsed=scan(reader.result);render(parsed)}catch(e){alert('Could not read this CSV: '+e.message)}};reader.onerror=()=>alert('The file could not be read.');reader.readAsText(file)}
 $('choose').onclick=()=> $('file').click();
 $('trySample').onclick=()=>{
-  const sample='Type,SKU,Name,Published,Regular price,Sale price,Parent,Attribute 1 name,Attribute 1 value(s),Attribute 1 visible,Attribute 1 global\nvariable,TSHIRT,Classic T-Shirt,1,29.99,,,,Size,"S, M",1,0\nvariation,TSHIRT-S,Classic T-Shirt - Small,1,29.99,19.99,TSHIRT,Size,S,1,0\nvariation,TSHIRT-L,Classic T-Shirt - Large,1,29.99,19.99,TSHIRT,Size,XL,1,0\nvariation,TSHIRT-M,Classic T-Shirt - Medium,1,29.99,19.99,UNKNOWN-PARENT,Color,Blue,yes,0';
+  const sample='Type,SKU,Name,Published,Regular price,Sale price,Parent,Attribute 1 name,Attribute 1 value(s),Attribute 1 visible,Attribute 1 global\nvariable,TSHIRT,Classic T-Shirt,1,29.99,,,Size,"S, M",1,0\nvariation,TSHIRT-S,Classic T-Shirt - Small,1,29.99,19.99,TSHIRT,Size,S,1,0\nvariation,TSHIRT-L,Classic T-Shirt - Large,1,29.99,19.99,TSHIRT,Size,XL,1,0\nvariation,TSHIRT-M,Classic T-Shirt - Medium,1,29.99,19.99,UNKNOWN-PARENT,Color,Blue,yes,0';
   fileName='woocsv-demo.csv';
   try{parsed=scan(sample);render(parsed)}catch(e){alert('Demo could not run: '+e.message)}
 };
