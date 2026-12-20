@@ -223,7 +223,8 @@ function shopifyToWoo(text,customMappings=[]){
  const mappedSources=new Set(customMappings.map(m=>m.source.toLowerCase()));
  const unknown=hs.filter(h=>!supported.has(h.toLowerCase())&&!mappedSources.has(h.toLowerCase())&&!/^variant image$/i.test(h));
  if(unknown.length)notes.push('Not mapped (review separately): '+unknown.slice(0,12).join(', ')+(unknown.length>12?' and '+(unknown.length-12)+' more':'')+'. Shopify product categories and vendor/brand values need review or a custom mapping; they are not copied into WooCommerce categories automatically.');
- const push=(obj)=>out.push(wooHeaders.map(h=>obj[h]??''));
+ const outputHeaders=[...wooHeaders,...[...new Set(customMappings.map(m=>m.target).filter(t=>t&&!wooHeaders.includes(t)))]];
+ const push=(obj)=>out.push(outputHeaders.map(h=>obj[h]??''));
  for(const [handle,items] of groups){
   const first=items.find(x=>get(x.r,'Title'))||items[0];
   const base=first.r;
@@ -302,7 +303,7 @@ function shopifyToWoo(text,customMappings=[]){
  const skuRows=new Map();
  out.forEach((row,i)=>{const sku=String(row[1]||'').trim();if(sku)skuRows.set(sku,(skuRows.get(sku)||[]).concat(i+2));});
  for(const [sku,lines] of skuRows){if(lines.length>1)notes.push('Duplicate SKU in converted output: "'+sku+'" appears on output rows '+lines.join(', ')+'. Correct this before importing.');}
- return {headers:wooHeaders,rows:out,products:productCount,variations:variationCount,notes,mappedColumns:hs.filter(h=>supported.has(h.toLowerCase())||mappedSources.has(h.toLowerCase())||/^variant image$/i.test(h)),unmappedColumns:unknown};
+ return {headers:outputHeaders,rows:out,products:productCount,variations:variationCount,notes,mappedColumns:hs.filter(h=>supported.has(h.toLowerCase())||mappedSources.has(h.toLowerCase())||/^variant image$/i.test(h)),unmappedColumns:unknown};
 }
 let lastConversionText='',lastConversionFile='';
 const mappingTargets=['Categories','Tags','Short description','Description','Weight (kg)','Length (cm)','Width (cm)','Height (cm)','Shipping class','Attribute 1 name','Attribute 1 value(s)','Attribute 2 name','Attribute 2 value(s)','Attribute 3 name','Attribute 3 value(s)','meta:shopify_vendor','meta:shopify_product_type','meta:shopify_seo_title','meta:shopify_seo_description','meta:shopify_image_alt'];
