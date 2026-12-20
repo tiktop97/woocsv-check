@@ -39,6 +39,7 @@ header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:
 <div class="stat"><b id="convertWarnings">0</b><span>Items to review</span></div>
 </div>
 <div id="convertNotes"></div>
+<div id="convertPreview" style="margin:18px 0;overflow:auto"></div>
 <div class="actions"><button class="button" id="convertDownload" type="button">Download WooCommerce CSV</button><button class="button secondary" id="convertReset" type="button">Start over</button></div>
 <p class="hint">This beta maps common Shopify fields only. It does not transfer Shopify metafields, market-specific prices, subscription data, app data, or every shipping/tax setting. Review the output and test-import a small sample before using it on a live store.</p>
 </div>
@@ -292,9 +293,19 @@ function showConversion(file,text){
  const result=shopifyToWoo(text);convertedHeaders=result.headers;convertedRows=result.rows;
  $('convertProducts').textContent=result.products;$('convertVariations').textContent=result.variations;$('convertWarnings').textContent=result.notes.length;
  const box=$('convertNotes');box.innerHTML='';
- const p=document.createElement('p');p.innerHTML='<strong>Source:</strong> '+file+' · <strong>Output rows:</strong> '+result.rows.length;box.append(p);
+ const p=document.createElement('p');const strong=document.createElement('strong');strong.textContent='Source: ';p.append(strong,document.createTextNode(file+' · Output rows: '+result.rows.length));box.append(p);
  result.notes.forEach(note=>{const d=document.createElement('div');d.className='issue';const b=document.createElement('span');b.className='pill warning';b.textContent='REVIEW';const t=document.createElement('p');t.textContent=note;d.append(b,t);box.append(d)});
- if(!result.notes.length){const d=document.createElement('p');d.textContent='No unmapped-field or missing-SKU notes were generated. Still review the CSV before import.';box.append(d)}
+ if(!result.notes.length){const d=document.createElement('p');d.textContent='No conversion warnings were generated. Still review the output before import.';box.append(d)}
+ const preview=$('convertPreview');preview.innerHTML='';
+ const heading=document.createElement('h3');heading.textContent='Output preview (first 5 rows)';preview.append(heading);
+ const wrap=document.createElement('div');wrap.style.overflow='auto';
+ const table=document.createElement('table');table.style.borderCollapse='collapse';table.style.minWidth='720px';table.style.width='100%';
+ const thead=document.createElement('thead'),hr=document.createElement('tr');
+ ['Type','SKU','Name','Published','Regular price','Sale price','Parent','Images'].forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.textAlign='left';th.style.padding='8px';th.style.borderBottom='1px solid #ddd';hr.append(th)});
+ thead.append(hr);table.append(thead);
+ const tbody=document.createElement('tbody');
+ result.rows.slice(0,5).forEach(row=>{const tr=document.createElement('tr');[0,1,2,3,13,14,18,17].forEach(index=>{const td=document.createElement('td');td.textContent=row[index]||'—';td.style.padding='8px';td.style.borderBottom='1px solid #eee';td.style.maxWidth='180px';td.style.overflowWrap='anywhere';tr.append(td)});tbody.append(tr)});
+ table.append(tbody);wrap.append(table);preview.append(wrap);
  $('convertResults').style.display='block';$('convertResults').scrollIntoView({behavior:'smooth',block:'start'});
 }
 $('convertChoose').onclick=()=>$('convertFile').click();
