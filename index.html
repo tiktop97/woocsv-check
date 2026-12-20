@@ -244,7 +244,7 @@ function shopifyToWoo(text){
     return candidate;
    })(),Name:title,Published:published,
    'Visibility in catalog':'visible','Short description':'',
-   Description:get(base,'Body (HTML)'), 'GTIN, UPC, EAN, or ISBN':get(base,'Variant Barcode'), 'Tax status':get(base,'Variant Taxable').toLowerCase()==='true'?'taxable':get(base,'Variant Taxable').toLowerCase()==='false'?'none':'',
+   Description:get(base,'Body (HTML)'), 'GTIN, UPC, EAN, or ISBN':hasOptions?'':get(base,'Variant Barcode'), 'Tax status':get(base,'Variant Taxable').toLowerCase()==='true'?'taxable':get(base,'Variant Taxable').toLowerCase()==='false'?'none':'',
    'In stock?':hasOptions?'':(invTracker==='shopify'?(Number(invQty)>0?'1':'0'):''),
    Stock:hasOptions?'':(invTracker==='shopify'&&invQty!==''?invQty:''),
    'Backorders allowed?':hasOptions?'':(get(base,'Variant Inventory Policy').toLowerCase()==='continue'?'1':get(base,'Variant Inventory Policy').toLowerCase()==='deny'?'0':''),
