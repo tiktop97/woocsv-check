@@ -18,7 +18,7 @@ header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:
 <main class="wrap">
 <section class="hero"><div class="eyebrow">WooCommerce CSV validator</div><h1>Catch product CSV problems before import.</h1><p>Catch import risks before they reach your store. Validate product types, status values, prices, variations and CSV structure — privately in your browser.</p></section>
 <section class="panel">
-<div class="drop" id="drop"><div style="font-size:32px">⇧</div><h2>Drop your WooCommerce CSV here</h2><p>or choose a file from your device</p><p style="margin-top:17px"><button class="button" id="choose">Choose CSV file</button></p><input id="file" type="file" accept=".csv,text/csv"></div>
+<div class="drop" id="drop"><div style="font-size:32px">⇧</div><h2>Drop your WooCommerce CSV here</h2><p>or choose a file from your device</p><p style="margin-top:17px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap"><button class="button" id="choose">Choose CSV file</button><button class="button secondary" id="trySample" type="button">Try sample report</button></p><input id="file" type="file" accept=".csv,text/csv"></div>
 <p class="privacy">🔒 <strong>Your file stays in your browser.</strong> It is processed locally and is not uploaded to a server.</p>
 <p class="hint" style="text-align:center">Supports standard WooCommerce product CSV exports · Files are processed locally · Up to 20 MB</p>
 </section>
@@ -34,7 +34,7 @@ header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:
 <footer>WooCSV Check · Independent utility, not affiliated with or endorsed by WooCommerce.</footer>
 <script>
 const $=id=>document.getElementById(id);let parsed=null,issues=[],headers=[],fileName='products.csv';
-function parseCSV(text,delimiter){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else if(c==='"'&&field==='')quoted=true;else if(c===delimiter){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}else field+=c}if(field.length||row.length){row.push(field.replace(/\r$/,''));rows.push(row)}return rows.filter(r=>!(r.length===1&&r[0]===''))}
+function parseCSV(text,delimiter){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else if(c==='"'&&field==='')quoted=true;else if(c===delimiter){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}else field+=c}if(field.length||row.length){row.push(field.replace(/\r$/,''));rows.push(row)}if(quoted)throw Error('A quoted CSV field is not closed. Check quotation marks in your file.');return rows.filter(r=>!(r.length===1&&r[0]===''))}
 function detectDelimiter(s){const line=(s.split(/\r?\n/).find(x=>x.trim())||'');let best=',',max=-1;for(const d of [',',';','\t']){let n=0,q=false;for(const c of line){if(c==='"')q=!q;else if(c===d&&!q)n++}if(n>max){max=n;best=d}}return best}
 function add(level,row,title,detail,field=null){issues.push({level,row,title,detail,field})}
 function analyze(data){
@@ -87,6 +87,49 @@ function analyze(data){
       if(boolHeaders.test(h)&&String(r[j]??'').trim()!==''&&!['0','1'].includes(String(r[j]).trim()))add('error',line,'Invalid true/false value in '+h,'WooCommerce CSV boolean fields should use 1 or 0.',h);
     });
   });
+
+  const skuRowMap=new Map();
+  data.forEach((r,i)=>{
+    const rowSku=String(r[col('SKU')]??'').trim();
+    const rowType=String(r[col('Type')]??'').trim().toLowerCase();
+    const rowId=col('ID')===undefined?'':String(r[col('ID')]??'').trim();
+    if(rowSku)skuRowMap.set(rowSku,{type:rowType,line:i+2});
+    if(rowId)skuRowMap.set('id:'+rowId,{type:rowType,line:i+2});
+  });
+  data.forEach((r,i)=>{
+    const type=col('Type')===undefined?'':String(r[col('Type')]??'').trim().toLowerCase();
+    if(type!=='variation')return;
+    const parent=col('Parent')===undefined?'':String(r[col('Parent')]??'').trim();
+    if(!parent)return;
+    const key=/^id:\d+$/i.test(parent)?parent.toLowerCase():parent;
+    const parentRow=skuRowMap.get(key);
+    if(!parentRow){
+      add('warning',i+2,'Parent not found in this CSV','The Parent value "'+parent+'" does not match a product row in this file. It may refer to a product already in your store; verify it exists and is a variable product.','Parent');
+      return;
+    }
+    if(parentRow.type!=='variable'){
+      add('error',i+2,'Variation parent is not a variable product','The Parent value "'+parent+'" points to row '+parentRow.line+', whose Type is "'+parentRow.type+'". A variation must belong to a variable product.','Parent');
+    }
+    if(parentRow.line>i+2){
+      add('warning',i+2,'Parent row appears after its variation','Move the variable parent row before its variation rows for the most reliable import order.','Parent');
+    }
+    headers.forEach((h,j)=>{
+      const m=h.match(/^Attribute (\d+) name$/i);
+      if(!m)return;
+      const n=m[1];
+      const valueCol=headers.findIndex(x=>x.toLowerCase()===('attribute '+n+' value(s)').toLowerCase());
+      if(valueCol<0)return;
+      const parentAttr=String(data[parentRow.line-2][j]??'').trim();
+      const parentValues=String(data[parentRow.line-2][valueCol]??'').split(',').map(x=>x.trim()).filter(Boolean);
+      const variationAttr=String(r[j]??'').trim();
+      const variationValue=String(r[valueCol]??'').trim();
+      if(parentAttr&&variationAttr&&parentAttr.toLowerCase()!==variationAttr.toLowerCase()){
+        add('error',i+2,'Variation attribute name differs from parent','The variation uses "'+variationAttr+'" but its parent uses "'+parentAttr+'". Attribute names must match.','Attribute '+n+' name');
+      } else if(parentValues.length&&variationValue&&!parentValues.some(v=>v.toLowerCase()===variationValue.toLowerCase())){
+        add('error',i+2,'Variation attribute value is not listed by parent','The value "'+variationValue+'" is not among the parent options: '+parentValues.join(', ')+'.','Attribute '+n+' value(s)');
+      }
+    });
+  });
   for(const [sku,lines] of skuCounts){
     if(lines.length>1)lines.forEach(line=>add('error',line,'Duplicate SKU: '+sku,'This SKU appears on rows '+lines.join(', ')+'. Confirm whether these rows represent distinct products or variations; each product/variation should have a unique SKU.'));
   }
@@ -117,7 +160,13 @@ function editCell(rowIndex,field){const colIndex=headers.findIndex(h=>h.toLowerC
 function csvEscape(v){v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function download(name,content){const blob=new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function handle(file){if(!file)return;if(!/\.csv$/i.test(file.name)&&file.type!=='text/csv'){alert('Please choose a .csv file.');return}if(file.size>20*1024*1024){alert('This file is over 20 MB. Try a smaller export.');return}fileName=file.name;const reader=new FileReader();reader.onload=()=>{try{parsed=scan(reader.result);render(parsed)}catch(e){alert('Could not read this CSV: '+e.message)}};reader.onerror=()=>alert('The file could not be read.');reader.readAsText(file)}
-$('choose').onclick=()=> $('file').click();$('file').onchange=e=>handle(e.target.files[0]);$('drop').onclick=e=>{if(e.target.id!=='choose')$('file').click()};$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')};$('drop').ondragleave=()=>$('drop').classList.remove('drag');$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('drag');handle(e.dataTransfer.files[0])};
+$('choose').onclick=()=> $('file').click();
+$('trySample').onclick=()=>{
+  const sample='Type,SKU,Name,Published,Regular price,Sale price,Parent,Attribute 1 name,Attribute 1 value(s),Attribute 1 visible,Attribute 1 global\nvariable,TSHIRT,Classic T-Shirt,1,29.99,,,,Size,"S, M",1,0\nvariation,TSHIRT-S,Classic T-Shirt - Small,1,29.99,19.99,TSHIRT,Size,S,1,0\nvariation,TSHIRT-L,Classic T-Shirt - Large,1,29.99,19.99,TSHIRT,Size,XL,1,0\nvariation,TSHIRT-M,Classic T-Shirt - Medium,1,29.99,19.99,UNKNOWN-PARENT,Color,Blue,yes,0';
+  fileName='woocsv-demo.csv';
+  try{parsed=scan(sample);render(parsed)}catch(e){alert('Demo could not run: '+e.message)}
+};
+$('file').onchange=e=>handle(e.target.files[0]);$('drop').onclick=e=>{if(e.target.id!=='choose')$('file').click()};$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')};$('drop').ondragleave=()=>$('drop').classList.remove('drag');$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('drag');handle(e.dataTransfer.files[0])};
 $('download').onclick=()=>{if(!parsed)return;download('cleaned-'+fileName,[headers,...parsed.data].map(r=>r.map(csvEscape).join(',')).join('\r\n'))};
 $('report').onclick=()=>download('woocsv-issue-report.csv',['Severity,Row,Issue,Details',...issues.map(x=>[x.level,x.row,x.title,x.detail].map(csvEscape).join(','))].join('\r\n'));
 $('reset').onclick=()=>{$('results').style.display='none';$('file').value='';parsed=null;issues=[];window.scrollTo({top:0,behavior:'smooth'})};</script></body></html>
