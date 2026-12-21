@@ -228,7 +228,7 @@ function analyze(data){
   const hasUpdateIdentifiers=col('ID')!==undefined||col('SKU')!==undefined;
   ['Commodity code (HS code)','Country of origin','Customs description'].forEach(name=>{
     const j=col(name);
-    if(!hasUpdateIdentifiers||j===undefined)return;
+    if(importMode!=='update'||!hasUpdateIdentifiers||j===undefined)return;
     data.forEach((r,i)=>{
       if(String(r[j]??'').trim()==='')add('warning',i+2,'Blank mapped customs field may clear existing data','If this file updates an existing product and this column is mapped, WooCommerce documents that a blank value clears the stored customs field. Remove the column or choose “Do not import” to keep the current value.',name);
     });
