@@ -129,7 +129,10 @@ function analyze(data){
     if(regular&&sale&&/^\d+(\.\d+)?$/.test(regular)&&/^\d+(\.\d+)?$/.test(sale)&&Number(sale)>Number(regular))add('warning',line,'Sale price exceeds regular price','Confirm that the sale price is intended to be higher than the regular price.','Sale price');
     const published=get('Published').toLowerCase();
     if(published&&!allowedPublished.includes(published))add('error',line,'Invalid Published value','Use 1, 0, -1, 2, true, or false. WooCommerce accepts true for published and false for draft.','Published');
-    if(type==='variation'&&!get('Parent'))add('error',line,'Variation has no parent','A variation row needs a Parent reference to its variable product (SKU or id:123).','Parent');
+    if(type==='variation'&&!get('Parent')){
+      if(importMode==='update')add('warning',line,'Variation parent is blank','This is valid when updating an existing variation and keeping its current parent. A new variation needs a Parent value pointing to an existing variable product (SKU or id:123); this checker cannot tell whether this row already exists in your store.','Parent');
+      else add('error',line,'Variation has no parent','A new variation row needs a Parent reference to its variable product (SKU or id:123).','Parent');
+    }
     if(type==='variable'){
       const attrNames=headers.filter(h=>/^Attribute \d+ name$/i.test(h));
       const hasAttribute=attrNames.some(h=>{const j=headers.indexOf(h);return String(r[j]??'').trim()!==''});
@@ -228,7 +231,7 @@ function analyze(data){
       const gtin=col('GTIN, UPC, EAN, or ISBN')===undefined?'':String(r[col('GTIN, UPC, EAN, or ISBN')]??'').trim();
       if(id&&!/^\d+$/.test(id))add('warning',line,'Product ID is not numeric','WooCommerce product IDs are numeric. Confirm this column is mapped to ID and contains the ID from the destination store.','ID');
       if(!id&&!sku&&!gtin)add('warning',line,'No product matching identifier','This row has no ID, SKU, or Global Unique ID. In update mode WooCommerce may skip it because it cannot identify an existing product.','SKU');
-      if(!id&&!sku&&gtin)add('warning',line,'Global Unique ID matching needs extra checks','WooCommerce 11.2+ can use a mapped GTIN/UPC/EAN/ISBN only when both ID and SKU are blank. Confirm your store version and map this column to Global Unique ID.','GTIN, UPC, EAN, or ISBN');
+      if(!id&&!sku&&gtin)add('warning',line,'Global Unique ID matching needs extra checks','WooCommerce 11.2+ can use a mapped GTIN/UPC/EAN/ISBN only when both ID and SKU are blank. Confirm your store version, map this column to Global Unique ID, and make sure the supplied Type matches the existing product type. This checker cannot verify the destination product type.','GTIN, UPC, EAN, or ISBN');
       if(id&&sku)add('warning',line,'Both ID and SKU are supplied','WooCommerce gives supplied ID/SKU identifiers precedence over Global Unique ID. This file-only checker cannot confirm that both identifiers point to the same product in your store; verify them against a destination-store export.','ID');
       if((id||sku)&&gtin)add('warning',line,'Global Unique ID will not be used for matching','When an ID or SKU is supplied, WooCommerce does not fall back to Global Unique ID if that ID or SKU fails to match. If you intend to match by GTIN/UPC/EAN/ISBN, leave both ID and SKU blank and map this column to Global Unique ID.','GTIN, UPC, EAN, or ISBN');
     });
