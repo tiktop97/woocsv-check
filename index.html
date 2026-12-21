@@ -284,17 +284,29 @@ function render(result){
     title.textContent=editHistory.length?'No common issues remain':'No common issues found';
     desc.textContent=editHistory.length?'Your confirmed edits have been checked again. Review the file and test import on staging before using it on a live store.':'Review the file and test import on a staging store before using it on a live store.';
     body.append(title,desc);d.append(badge,body);box.append(d);
-  }else issues.forEach(x=>{
-    const d=document.createElement('div');d.className='issue';
-    const badge=document.createElement('span');badge.className='pill '+x.level;badge.textContent=x.level.toUpperCase()+' · Row '+x.row;
-    const body=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p');
-    title.textContent=x.title;desc.textContent=x.detail;body.append(title,desc);
-    if(x.field&&Number.isInteger(Number(x.row))&&Number(x.row)>=2){
-      const btn=document.createElement('button');btn.className='button secondary';btn.style.marginTop='8px';btn.style.padding='7px 12px';btn.style.fontSize='13px';btn.textContent='Edit '+x.field;
-      btn.onclick=()=>editCell(Number(x.row)-2,x.field,body);body.append(btn);
-    }
-    d.append(badge,body);box.append(d);
-  });
+  }else{
+    const groups=[
+      {level:'error',label:'Fix these errors first',items:issues.filter(x=>x.level==='error')},
+      {level:'warning',label:'Review these warnings',items:issues.filter(x=>x.level==='warning')}
+    ].filter(g=>g.items.length);
+    groups.forEach(group=>{
+      const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 8px;font-weight:700';
+      const label=document.createElement('span');label.textContent=group.label;
+      const count=document.createElement('span');count.className='pill '+group.level;count.textContent=group.items.length+' '+(group.items.length===1?'issue':'issues');
+      heading.append(label,count);box.append(heading);
+      group.items.forEach(x=>{
+        const d=document.createElement('div');d.className='issue';
+        const badge=document.createElement('span');badge.className='pill '+x.level;badge.textContent='Row '+x.row;
+        const body=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p');
+        title.textContent=x.title;desc.textContent=x.detail;body.append(title,desc);
+        if(x.field&&Number.isInteger(Number(x.row))&&Number(x.row)>=2){
+          const btn=document.createElement('button');btn.className='button secondary';btn.style.marginTop='8px';btn.style.padding='7px 12px';btn.style.fontSize='13px';btn.textContent='Edit '+x.field;
+          btn.onclick=()=>editCell(Number(x.row)-2,x.field,body);body.append(btn);
+        }
+        d.append(badge,body);box.append(d);
+      });
+    });
+  }
   $('results').style.display='block';$('results').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function editCell(rowIndex,field,container){
