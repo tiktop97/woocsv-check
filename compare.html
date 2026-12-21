@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Compare a WooCommerce product export with a proposed update CSV. Review matched products, field-level changes, blank values and unmatched rows locally before importing.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://tiktop97.github.io/woocsv-check/compare.html">
+<title>WooCommerce CSV Change Review | WooCSV Check</title>
+<style>
+:root{color-scheme:light;--ink:#17231f;--muted:#63716a;--line:#dfe8e2;--green:#176b4b;--bg:#f5f8f6;--amber:#8a5700;--red:#a12e2e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line)}.nav,main{max-width:1040px;margin:auto;padding:18px 20px}.brand{font-weight:800;font-size:20px}.brand span{color:var(--green)}.nav a{color:var(--green);text-decoration:none;float:right}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.12;margin:14px 0}.lead{color:var(--muted);max-width:760px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin:18px 0;box-shadow:0 3px 12px #102b1b08}
+.files{display:grid;grid-template-columns:1fr 1fr;gap:14px}.filebox{border:1px dashed #aebfb4;border-radius:10px;padding:16px}.filebox label{font-weight:700;display:block;margin-bottom:8px}.filebox p,.hint{font-size:13px;color:var(--muted);margin:6px 0}
+input[type=file]{max-width:100%;font:inherit}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}button{border:0;border-radius:9px;padding:12px 18px;font:700 15px system-ui;cursor:pointer}.primary{background:var(--green);color:#fff}.secondary{background:#edf3ef;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+.notice{background:#f4f8f5;border-left:4px solid var(--green);padding:12px 14px;border-radius:6px;font-size:14px}
+#results{display:none}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.stat{background:#f7faf8;border:1px solid var(--line);border-radius:10px;padding:13px}.stat b{display:block;font-size:25px}.stat span{font-size:12px;color:var(--muted)}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px}table{width:100%;border-collapse:collapse;font-size:13px;min-width:700px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f3f7f4;position:sticky;top:0}tr:last-child td{border-bottom:0}.pill{display:inline-block;border-radius:20px;padding:2px 8px;font-size:11px;font-weight:700;background:#edf3ef}.pill.warn{background:#fff3d9;color:var(--amber)}.pill.bad{background:#fdeaea;color:var(--red)}
+details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:700}.change{margin:8px 0;padding:9px 11px;background:#f8faf8;border-radius:7px;font-size:13px;overflow-wrap:anywhere}.blank{color:var(--red);font-weight:700}.foot{font-size:13px;color:var(--muted);padding:10px 0 30px}
+@media(max-width:650px){.files{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.panel{padding:16px}.nav,main{padding-left:14px;padding-right:14px}}
+</style>
+</head>
+<body>
+<header><div class="nav"><span class="brand">WooCSV <span>Check</span></span><a href="./">Main checker ↗</a></div></header>
+<main>
+<section>
+<div class="hint">OFFLINE PRODUCT UPDATE REVIEW</div>
+<h1>See what your product update CSV changes.</h1>
+<p class="lead">Compare a current WooCommerce product export with the CSV you plan to import. Review product matches, field-by-field changes, blank values and rows that could not be matched — before you upload anything.</p>
+</section>
+<section class="panel">
+<h2>Choose the two files</h2>
+<div class="files">
+<div class="filebox"><label for="before">1. Current product export</label><input id="before" type="file" accept=".csv,.txt,text/csv"><p>The existing catalog snapshot exported from WooCommerce.</p></div>
+<div class="filebox"><label for="after">2. Proposed update CSV</label><input id="after" type="file" accept=".csv,.txt,text/csv"><p>The edited file you are considering importing.</p></div>
+</div>
+<div class="notice" style="margin-top:16px"><b>Privacy:</b> Both files are read locally in this browser. They are not uploaded to a server.</div>
+<div class="actions"><button class="primary" id="compare">Compare files</button><button class="secondary" id="reset">Reset</button></div>
+<p class="hint">CSV only · UTF-8 recommended · Comma, semicolon and tab delimiters supported. The comparison is a file-to-file review, not a connection to your live store.</p>
+<div id="error" role="alert" style="color:var(--red);margin-top:10px"></div>
+</section>
+<section class="panel" id="results">
+<h2>Comparison report</h2>
+<p class="hint" id="summary"></p>
+<div class="stats">
+<div class="stat"><b id="matched">0</b><span>Matched products</span></div>
+<div class="stat"><b id="changed">0</b><span>Matched rows with changes</span></div>
+<div class="stat"><b id="unmatched">0</b><span>Rows only in update file</span></div>
+<div class="stat"><b id="missing">0</b><span>Rows absent from update file</span></div>
+</div>
+<div class="notice"><b>Important:</b> A blank cell is shown as a blank-value change, not proof that WooCommerce will clear a field. The result depends on column mapping, importer version and field behavior. Review mapping in WooCommerce and test a small batch first.</div>
+<div class="actions"><button class="primary" id="download">Download change report CSV</button></div>
+<h3>Product-level results</h3><div id="report"></div>
+</section>
+<p class="foot">WooCSV Check is an independent utility and is not affiliated with WooCommerce. This report compares only the contents of the two files supplied. It cannot verify live product identity, importer column mapping, plugin-specific fields or the final result of an import. Back up your store and test on staging.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let exportRows=[],updateRows=[],reportRows=[];
+function delimiterOf(s){const line=(s.split(/\r?\n/).find(x=>x.trim())||'');let best=',',max=-1;for(const d of [',',';','\t']){let n=0,q=false;for(let i=0;i<line.length;i++){if(line[i]==='"'){if(q&&line[i+1]==='"')i++;else q=!q}else if(line[i]===d&&!q)n++}if(n>max){max=n;best=d}}return best}
+function parseCSV(s,d){const rows=[];let row=[],v='',q=false;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='"'&&s[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"'&&v==='')q=true;else if(c===d){row.push(v);v=''}else if(c==='\n'){row.push(v.replace(/\r$/,''));rows.push(row);row=[];v=''}else v+=c}if(q)throw Error('A quoted field is not closed. Check the CSV quotation marks.');if(v.length||row.length){row.push(v.replace(/\r$/,''));rows.push(row)}return rows.filter(r=>!(r.length===1&&r[0]===''))}
+async function readFile(file){if(!file)throw Error('Choose both CSV files first.');let s=(await file.text()).replace(/^\uFEFF/,'');const d=delimiterOf(s),rows=parseCSV(s,d);if(rows.length<2)throw Error(file.name+' has no product data rows.');const headers=rows[0].map(x=>x.trim());if(headers.some(x=>!x))throw Error(file.name+' contains an empty column header.');const seen=new Set();for(const h of headers){const k=h.toLowerCase();if(seen.has(k))throw Error(file.name+' contains duplicate column headers: '+h);seen.add(k)}return {headers,rows:rows.slice(1).map(r=>Object.fromEntries(headers.map((h,i)=>[h,(r[i]??'').trim()]))) }}
+function col(row,name){const k=Object.keys(row).find(x=>x.toLowerCase()===name.toLowerCase());return k?String(row[k]??'').trim():''}
+function keyFor(row){const id=col(row,'ID').replace(/^id:/i,'').trim(),sku=col(row,'SKU');return {id,sku}}
+function matchFiles(a,b){
+ const oldUsed=new Set(),newUsed=new Set(),matches=[],ambiguous=[];
+ const oldIds=new Map(),oldSkus=new Map(),newIds=new Map(),newSkus=new Map();
+ function index(rows,map,fn){rows.forEach((r,i)=>{const k=fn(r);if(k){if(!map.has(k))map.set(k,[]);map.get(k).push(i)}})}
+ index(a.rows,oldIds,r=>keyFor(r).id);index(a.rows,oldSkus,r=>keyFor(r).sku);
+ index(b.rows,newIds,r=>keyFor(r).id);index(b.rows,newSkus,r=>keyFor(r).sku);
+ const add=(oi,ni,method)=>{oldUsed.add(oi);newUsed.add(ni);matches.push({old:a.rows[oi],next:b.rows[ni],oi,ni,method})};
+ for(let ni=0;ni<b.rows.length;ni++){
+  const nk=keyFor(b.rows[ni]);let oi=null,method='';
+  if(nk.id){const candidates=oldIds.get(nk.id)||[];if(candidates.length===1) {oi=candidates[0];method='ID'} else if(candidates.length>1){ambiguous.push({row:b.rows[ni],ni,reason:'Duplicate ID in current export'});newUsed.add(ni);continue}}
+  if(oi===null&&nk.sku){const candidates=oldSkus.get(nk.sku)||[];if(candidates.length===1){oi=candidates[0];method='SKU'}else if(candidates.length>1){ambiguous.push({row:b.rows[ni],ni,reason:'Duplicate SKU in current export'});newUsed.add(ni);continue}}
+  if(oi!==null){
+   const ok=keyFor(a.rows[oi]);if(nk.id&&ok.id&&nk.id!==ok.id&&nk.sku&&ok.sku===nk.sku){ambiguous.push({row:b.rows[ni],ni,reason:'ID differs but SKU matches; manual identity review required'});newUsed.add(ni);continue}
+   if(oldUsed.has(oi)){ambiguous.push({row:b.rows[ni],ni,reason:'More than one update row points to the same current product'});newUsed.add(ni);continue}
+   add(oi,ni,method);
+  }
+ }
+ return {matches,ambiguous,oldOnly:a.rows.map((r,i)=>({r,i})).filter(x=>!oldUsed.has(x.i)),newOnly:b.rows.map((r,i)=>({r,i})).filter(x=>!newUsed.has(x.i)&&!ambiguous.some(z=>z.ni===x.i))};
+}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function compare(){
+ $('error').textContent='';const a=exportRows,b=updateRows;const result=matchFiles(a,b);reportRows=[];
+ let changedCount=0,html='';
+ for(const m of result.matches){
+  const keys=[...new Set([...Object.keys(m.old),...Object.keys(m.next)])].filter(k=>!['id','sku'].includes(k.toLowerCase())).sort((x,y)=>x.localeCompare(y));
+  const diffs=[];for(const k of keys){const before=m.old[k]??'',after=m.next[k]??'';if(before!==after)diffs.push({field:k,before,after,blank:before!==''&&after===''})}
+  if(diffs.length)changedCount++;
+  reportRows.push({status:diffs.length?'CHANGED':'NO CHANGE',method:m.method,old:m.old,next:m.next,diffs,reason:''});
+  const identity=col(m.next,'Name')||col(m.next,'SKU')||col(m.next,'ID')||('Update row '+(m.ni+2));
+  html+='<details><summary>'+escapeHtml(identity)+' · '+(diffs.length?diffs.length+' field change(s)':'No field changes')+' <span class="pill">'+m.method+' match</span></summary>';
+  if(!diffs.length)html+='<p class="hint">No differences found in shared or available columns.</p>';
+  for(const d of diffs){const blank=d.blank?'<span class="pill bad">NOW BLANK</span>':'';html+='<div class="change"><b>'+escapeHtml(d.field)+'</b> '+blank+'<br>Before: '+(d.before===''?'<i>(blank)</i>':escapeHtml(d.before))+'<br>Update: '+(d.after===''?'<span class="blank">(blank)</span>':escapeHtml(d.after))+'</div>'}
+  html+='</details>';
+ }
+ for(const x of result.ambiguous){reportRows.push({status:'AMBIGUOUS',method:'',old:null,next:x.row,diffs:[],reason:x.reason});html+='<div class="change"><span class="pill bad">AMBIGUOUS</span> Update row '+(x.ni+2)+': '+escapeHtml(x.reason)+' — '+escapeHtml(col(x.row,'Name')||col(x.row,'SKU')||'Unnamed row')+'</div>'}
+ for(const x of result.newOnly){reportRows.push({status:'ONLY IN UPDATE',method:'',old:null,next:x.r,diffs:[],reason:'No unique ID or SKU match in current export'});html+='<div class="change"><span class="pill warn">ONLY IN UPDATE</span> '+escapeHtml(col(x.r,'Name')||col(x.r,'SKU')||'Update row '+(x.i+2))+' — no unique ID or SKU match in current export.</div>'}
+ for(const x of result.oldOnly){reportRows.push({status:'NOT IN UPDATE',method:'',old:x.r,next:null,diffs:[],reason:'No matching update row'});html+='<div class="change"><span class="pill">NOT IN UPDATE</span> '+escapeHtml(col(x.r,'Name')||col(x.r,'SKU')||'Current row '+(x.i+2))+' — absent from the update file; this comparison does not mean it will be deleted.</div>'}
+ $('matched').textContent=result.matches.length;$('changed').textContent=changedCount;$('unmatched').textContent=result.newOnly.length+result.ambiguous.length;$('missing').textContent=result.oldOnly.length;
+ $('summary').textContent='Compared '+a.rows.length+' current rows with '+b.rows.length+' update rows. Matching is performed locally using unique ID first, then unique SKU; conflicts are separated for manual review.';
+ $('report').innerHTML=html||'<p>No rows to report.</p>';$('results').style.display='block';$('results').scrollIntoView({behavior:'smooth'});
+}
+function csvCell(v){const s=String(v??'');return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+$('compare').onclick=async()=>{try{$('compare').disabled=true;exportRows=await readFile($('before').files[0]);updateRows=await readFile($('after').files[0]);compare()}catch(e){$('error').textContent=e.message;$('results').style.display='none'}finally{$('compare').disabled=false}};
+$('reset').onclick=()=>{$('before').value='';$('after').value='';$('error').textContent='';$('results').style.display='none';exportRows=[];updateRows=[];reportRows=[]};
+$('download').onclick=()=>{const rows=[['Status','Match method','Product name','ID','SKU','Field','Current value','Update value','Review note']];for(const r of reportRows){const name=col(r.next||r.old||{},'Name'),id=col(r.next||r.old||{},'ID'),sku=col(r.next||r.old||{},'SKU');if(r.diffs.length){for(const d of r.diffs)rows.push([r.status,r.method,name,id,sku,d.field,d.before,d.after,d.blank?'Blank value: check importer mapping and field behavior':''])}else rows.push([r.status,r.method,name,id,sku,'','','',r.reason])}const csv='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='woocsv-change-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+</script>
+</body></html>
