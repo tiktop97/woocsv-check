@@ -1,0 +1,4 @@
+Type,SKU,Name,Published,Parent,Attribute 1 name,Attribute 1 value(s)
+variable,PARENT-001,Shirt,1,,Size,"Small, Medium"
+variation,CHILD-001,Shirt XL,1,MISSING-PARENT,Color,XL
+simple,CHILD-001,Duplicate SKU product,1,,,
