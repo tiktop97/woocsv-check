@@ -89,13 +89,22 @@ function compare(){
  let changedCount=0,html='';
  for(const m of result.matches){
   const keys=[...new Set([...Object.keys(m.old),...Object.keys(m.next)])].filter(k=>!['id','sku'].includes(k.toLowerCase())).sort((x,y)=>x.localeCompare(y));
-  const diffs=[];for(const k of keys){const before=m.old[k]??'',after=m.next[k]??'';if(before!==after)diffs.push({field:k,before,after,blank:before!==''&&after===''})}
+  const diffs=[];for(const k of keys){const before=m.old[k]??'',after=m.next[k]??'';if(before!==after){const f=k.toLowerCase();let severity='info',why='Field changed; confirm this is intentional.';
+    if(before!==''&&after===''&&(/^(images?|categories|tags|description|short description|regular price|sale price|stock quantity|stock status|parent)$/.test(f))){severity='high';why='A populated value becomes blank. Check whether the importer will preserve or clear this field.'}
+    if((f==='regular price'||f==='sale price')&&Number(before)>0&&Number(after)>=0&&Number(after)<Number(before)*0.8){severity='high';why='Price drops by 20% or more. Confirm currency, decimal separator and supplier pricing.'}
+    if(f==='stock quantity'&&Number(before)>0&&Number(after)===0){severity='high';why='Positive stock becomes zero. Confirm this is not a feed or parsing error.'}
+    if(f==='stock status'&&/instock/i.test(before)&&/outofstock/i.test(after)){severity='high';why='Product changes from in stock to out of stock.'}
+    if(f==='status'&&/publish/i.test(before)&&/draft/i.test(after)){severity='high';why='Published product becomes a draft and may disappear from the storefront.'}
+    if(f==='parent'){severity='high';why='Variation parent reference changes. Verify the parent ID/SKU and attributes.'}
+    if(f==='images'&&before!==''&&after===''){severity='high';why='Existing image list becomes blank; verify image retention and importer behavior.'}
+    diffs.push({field:k,before,after,blank:before!==''&&after==='',severity,why})}}
+  const high=diffs.filter(d=>d.severity==='high').length;
   if(diffs.length)changedCount++;
-  reportRows.push({status:diffs.length?'CHANGED':'NO CHANGE',method:m.method,old:m.old,next:m.next,diffs,reason:''});
+  reportRows.push({status:high?'HIGH RISK':diffs.length?'CHANGED':'NO CHANGE',method:m.method,old:m.old,next:m.next,diffs,reason:''});
   const identity=col(m.next,'Name')||col(m.next,'SKU')||col(m.next,'ID')||('Update row '+(m.ni+2));
-  html+='<details><summary>'+escapeHtml(identity)+' · '+(diffs.length?diffs.length+' field change(s)':'No field changes')+' <span class="pill">'+m.method+' match</span></summary>';
+  html+='<details><summary>'+escapeHtml(identity)+' · '+(high?'<span class="pill bad">'+high+' high-risk change(s)</span>':diffs.length?diffs.length+' field change(s)':'No field changes')+' <span class="pill">'+m.method+' match</span></summary>';
   if(!diffs.length)html+='<p class="hint">No differences found in shared or available columns.</p>';
-  for(const d of diffs){const blank=d.blank?'<span class="pill bad">NOW BLANK</span>':'';html+='<div class="change"><b>'+escapeHtml(d.field)+'</b> '+blank+'<br>Before: '+(d.before===''?'<i>(blank)</i>':escapeHtml(d.before))+'<br>Update: '+(d.after===''?'<span class="blank">(blank)</span>':escapeHtml(d.after))+'</div>'}
+  for(const d of diffs){const badge=d.severity==='high'?'<span class="pill bad">HIGH RISK</span>':d.blank?'<span class="pill warn">NOW BLANK</span>':'';html+='<div class="change">'+badge+' <b>'+escapeHtml(d.field)+'</b><br>Before: '+(d.before===''?'<i>(blank)</i>':escapeHtml(d.before))+'<br>Update: '+(d.after===''?'<span class="blank">(blank)</span>':escapeHtml(d.after))+'<br><span class="hint">'+escapeHtml(d.why)+'</span></div>'}
   html+='</details>';
  }
  for(const x of result.ambiguous){reportRows.push({status:'AMBIGUOUS',method:'',old:null,next:x.row,diffs:[],reason:x.reason});html+='<div class="change"><span class="pill bad">AMBIGUOUS</span> Update row '+(x.ni+2)+': '+escapeHtml(x.reason)+' — '+escapeHtml(col(x.row,'Name')||col(x.row,'SKU')||'Unnamed row')+'</div>'}
@@ -108,6 +117,6 @@ function compare(){
 function csvCell(v){const s=String(v??'');return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
 $('compare').onclick=async()=>{try{$('compare').disabled=true;exportRows=await readFile($('before').files[0]);updateRows=await readFile($('after').files[0]);compare()}catch(e){$('error').textContent=e.message;$('results').style.display='none'}finally{$('compare').disabled=false}};
 $('reset').onclick=()=>{$('before').value='';$('after').value='';$('error').textContent='';$('results').style.display='none';exportRows=[];updateRows=[];reportRows=[]};
-$('download').onclick=()=>{const rows=[['Status','Match method','Product name','ID','SKU','Field','Current value','Update value','Review note']];for(const r of reportRows){const name=col(r.next||r.old||{},'Name'),id=col(r.next||r.old||{},'ID'),sku=col(r.next||r.old||{},'SKU');if(r.diffs.length){for(const d of r.diffs)rows.push([r.status,r.method,name,id,sku,d.field,d.before,d.after,d.blank?'Blank value: check importer mapping and field behavior':''])}else rows.push([r.status,r.method,name,id,sku,'','','',r.reason])}const csv='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='woocsv-change-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('download').onclick=()=>{const rows=[['Status','Match method','Product name','ID','SKU','Field','Current value','Update value','Risk explanation']];for(const r of reportRows){const name=col(r.next||r.old||{},'Name'),id=col(r.next||r.old||{},'ID'),sku=col(r.next||r.old||{},'SKU');if(r.diffs.length){for(const d of r.diffs)rows.push([r.status,r.method,name,id,sku,d.field,d.before,d.after,(d.severity==='high'?'HIGH RISK: ':'')+d.why])}else rows.push([r.status,r.method,name,id,sku,'','','',r.reason])}const csv='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='woocsv-change-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 </script>
 </body></html>
