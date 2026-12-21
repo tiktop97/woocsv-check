@@ -230,7 +230,8 @@ function analyze(data){
     const j=col(name);
     if(importMode!=='update'||!hasUpdateIdentifiers||j===undefined)return;
     data.forEach((r,i)=>{
-      if(String(r[j]??'').trim()==='')add('warning',i+2,'Blank mapped customs field may clear existing data','If this file updates an existing product and this column is mapped, WooCommerce documents that a blank value clears the stored customs field. Remove the column or choose “Do not import” to keep the current value.',name);
+      const hasRowIdentifier=['ID','SKU','GTIN, UPC, EAN, or ISBN'].some(key=>col(key)!==undefined&&String(r[col(key)]??'').trim()!=='');
+      if(hasRowIdentifier&&String(r[j]??'').trim()==='')add('warning',i+2,'Blank mapped customs field may clear existing data','If this row updates an existing product and this column is mapped, WooCommerce documents that a blank value clears the stored customs field. Remove the column or choose “Do not import” to keep the current value.',name);
     });
   });
 }
