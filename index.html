@@ -36,6 +36,7 @@ window.__wcFlushGoatEvents();
 <main class="wrap">
 <section class="hero"><div class="eyebrow">Pre-import risk check for WooCommerce</div><h1>Catch product import risks before they reach your store.</h1><p>Find duplicate SKUs inside your file, broken variation references, invalid product values and risky blank customs fields. Get plain-language findings before importing.</p></section>
 <section class="panel">
+<div style="max-width:620px;margin:0 auto 18px;text-align:left"><label for="importMode" style="display:block;font-weight:700;margin-bottom:6px">What are you planning to do with this CSV?</label><select id="importMode" style="width:100%;padding:12px;border:1px solid #b9c9bf;border-radius:9px;background:#fff;font:inherit"><option value="unsure">I’m not sure yet</option><option value="create">Add new products</option><option value="update">Update existing products</option></select><p class="hint" style="margin:6px 0 0">This helps us show relevant risks. We cannot see or verify products in your store.</p></div>
 <div class="drop" id="drop"><div style="font-size:32px">⇧</div><h2>Check a WooCommerce product CSV</h2><p>Drag your file here, or choose it from your device.</p><p style="margin-top:17px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap"><button class="button" id="choose">Choose CSV file</button><button class="button secondary" id="trySample" type="button">Try sample report</button></p><input id="file" type="file" accept=".csv,text/csv"></div>
 <p class="privacy">🔒 <strong>Your file stays in your browser.</strong> It is processed locally and is not uploaded to a server.</p>
 <p class="hint" style="text-align:center">WooCommerce product CSV · Up to 20 MB · No account required</p>
@@ -89,7 +90,7 @@ window.__wcFlushGoatEvents();
 </main>
 <footer>WooCSV Check · Independent utility, not affiliated with or endorsed by WooCommerce. · <a href="https://github.com/tiktop97/woocsv-check/issues/new" target="_blank" rel="noopener">Send feedback / report a problem</a></footer>
 <script>
-const $=id=>document.getElementById(id);let parsed=null,issues=[],headers=[],fileName='products.csv',editHistory=[];
+const $=id=>document.getElementById(id);let parsed=null,issues=[],headers=[],fileName='products.csv',editHistory=[],importMode='unsure';
 function parseCSV(text,delimiter){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else if(c==='"'&&field==='')quoted=true;else if(c===delimiter){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}else field+=c}if(field.length||row.length){row.push(field.replace(/\r$/,''));rows.push(row)}if(quoted)throw Error('A quoted CSV field is not closed. Check quotation marks in your file.');return rows.filter(r=>!(r.length===1&&r[0]===''))}
 function detectDelimiter(s){const line=(s.split(/\r?\n/).find(x=>x.trim())||'');let best=',',max=-1;for(const d of [',',';','\t']){let n=0,q=false;for(const c of line){if(c==='"')q=!q;else if(c===d&&!q)n++}if(n>max){max=n;best=d}}return best}
 function add(level,row,title,detail,field=null){issues.push({level,row,title,detail,field})}
@@ -109,7 +110,7 @@ function analyze(data){
   });
   const skuCounts=new Map();
   const allowedTypes=['simple','variable','grouped','external','variation','virtual','downloadable'];
-  const allowedPublished=['-1','0','1','2'];
+  const allowedPublished=['-1','0','1','2','true','false'];
   const boolHeaders=/^(is featured\?|in stock\?|backorders allowed\?|sold individually\?|reviews allowed\?|attribute \d+ (visible|global))$/i;
   data.forEach((r,i)=>{
     const line=i+2;
@@ -126,7 +127,7 @@ function analyze(data){
     const regular=get('Regular price'),sale=get('Sale price');
     if(regular&&sale&&/^\d+(\.\d+)?$/.test(regular)&&/^\d+(\.\d+)?$/.test(sale)&&Number(sale)>Number(regular))add('warning',line,'Sale price exceeds regular price','Confirm that the sale price is intended to be higher than the regular price.','Sale price');
     const published=get('Published').toLowerCase();
-    if(published&&!allowedPublished.includes(published))add('error',line,'Invalid Published value','Use 1 (published), 0 (private), -1 (draft), or 2 (pending review), as specified by the standard WooCommerce product CSV schema.','Published');
+    if(published&&!allowedPublished.includes(published))add('error',line,'Invalid Published value','Use 1, 0, -1, 2, true, or false. WooCommerce accepts true for published and false for draft.','Published');
     if(type==='variation'&&!get('Parent'))add('error',line,'Variation has no parent','A variation row needs a Parent reference to its variable product (SKU or id:123).','Parent');
     if(type==='variable'){
       const attrNames=headers.filter(h=>/^Attribute \d+ name$/i.test(h));
@@ -204,6 +205,22 @@ function analyze(data){
       }
     });
   });
+  if(importMode==='update'){
+    const collect=(column)=>{const j=col(column);const map=new Map();if(j===undefined)return map;data.forEach((r,i)=>{const value=String(r[j]??'').trim();if(value)map.set(value,(map.get(value)||[]).concat(i+2));});return map;};
+    const idRows=collect('ID'),gtinRows=collect('GTIN, UPC, EAN, or ISBN');
+    for(const [id,lines] of idRows){if(lines.length>1)lines.forEach(line=>add('error',line,'Duplicate product ID in this file','This ID appears on rows '+lines.join(', ')+'. An update file should not target the same product ID more than once.','ID'));}
+    for(const [gtin,lines] of gtinRows){if(lines.length>1)lines.forEach(line=>add('warning',line,'Repeated Global Unique ID in this file','This GTIN/UPC/EAN/ISBN appears on rows '+lines.join(', ')+'. Check that each value identifies the intended product or variation.','GTIN, UPC, EAN, or ISBN'));}
+    data.forEach((r,i)=>{
+      const line=i+2;
+      const id=col('ID')===undefined?'':String(r[col('ID')]??'').trim();
+      const sku=col('SKU')===undefined?'':String(r[col('SKU')]??'').trim();
+      const gtin=col('GTIN, UPC, EAN, or ISBN')===undefined?'':String(r[col('GTIN, UPC, EAN, or ISBN')]??'').trim();
+      if(id&&!/^\d+$/.test(id))add('warning',line,'Product ID is not numeric','WooCommerce product IDs are numeric. Confirm this column is mapped to ID and contains the ID from the destination store.','ID');
+      if(!id&&!sku&&!gtin)add('warning',line,'No product matching identifier','This row has no ID, SKU, or Global Unique ID. In update mode WooCommerce may skip it because it cannot identify an existing product.','SKU');
+      if(!id&&!sku&&gtin)add('warning',line,'Global Unique ID matching needs extra checks','WooCommerce 11.2+ can use a mapped GTIN/UPC/EAN/ISBN only when both ID and SKU are blank. Confirm your store version and map this column to Global Unique ID.','GTIN, UPC, EAN, or ISBN');
+      if(id&&sku)add('warning',line,'Both ID and SKU are supplied','WooCommerce gives supplied ID/SKU identifiers precedence over Global Unique ID. This file-only checker cannot confirm that both identifiers point to the same product in your store; verify them against a destination-store export.','ID');
+    });
+  }
   for(const [sku,lines] of skuCounts){
     if(lines.length>1)lines.forEach(line=>add('error',line,'Duplicate SKU: '+sku,'This SKU appears on rows '+lines.join(', ')+'. Confirm whether these rows represent distinct products or variations; each product/variation should have a unique SKU.'));
   }
@@ -304,6 +321,7 @@ $('download').onclick=()=>{if(!parsed)return;window.__wcTrack('reviewed_copy_dow
 $('report').onclick=()=>{window.__wcTrack('issue_report_downloaded');download('woocsv-issue-report.csv',['Severity,Row,Field,Issue,Details',...issues.map(x=>[x.level,x.row,x.field||'',x.title,x.detail].map(csvEscape).join(','))].join('\r\n'))};
 $('reset').onclick=()=>{$('results').style.display='none';$('file').value='';parsed=null;issues=[];editHistory=[];window.scrollTo({top:0,behavior:'smooth'})};
 $('undoEdit').onclick=undoLastEdit;
+$('importMode').onchange=e=>{importMode=e.target.value;if(parsed){analyze(parsed.data);render(parsed)}};
 let convertedRows=[],convertedHeaders=[];
 const wooHeaders=['Type','SKU','Name','Published','Is featured?','Visibility in catalog','Short description','Description','Tax status','In stock?','Stock','Backorders allowed?','Sold individually?','Regular price','Sale price','Categories','Tags','Images','Parent','Position','Attribute 1 name','Attribute 1 value(s)','Attribute 1 visible','Attribute 1 global','Attribute 2 name','Attribute 2 value(s)','Attribute 2 visible','Attribute 2 global','Attribute 3 name','Attribute 3 value(s)','Attribute 3 visible','Attribute 3 global','GTIN, UPC, EAN, or ISBN'];
 function shopifyToWoo(text,customMappings=[]){
