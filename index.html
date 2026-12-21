@@ -54,6 +54,7 @@ window.__wcFlushGoatEvents();
 <section class="panel" id="results" aria-live="polite">
 <div class="result-head"><div><div class="eyebrow">Scan complete</div><h2 id="filename">Your CSV report</h2><div class="hint" id="rowcount"></div></div><button class="button secondary" id="reset">Check another file</button></div>
 <div id="riskSummary" class="stat" style="margin:20px 0;border-color:#d9e7dd;background:#f4faf6"><b id="riskHeadline" style="font-size:20px">Review your import risks</b><span id="riskDescription">A scan checks common CSV issues. It cannot inspect your live store or guarantee plugin compatibility.</span></div><div class="stats"><div class="stat"><b id="errors">0</b><span>Errors to review</span></div><div class="stat"><b id="warnings">0</b><span>Warnings</span></div><div class="stat"><b id="passed">0</b><span>Product rows scanned</span></div></div>
+<div id="matchingSummary" class="stat" style="display:none;margin:14px 0"><strong>How this update file identifies products</strong><p class="hint" style="margin:6px 0">These counts describe identifiers in the CSV only. They do not confirm that a product exists or that an identifier matches your store.</p><div id="matchingDetails" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px"></div></div>
 <div id="changeSummary" class="stat" style="display:none;margin:14px 0"><strong id="changeText"></strong><p class="hint" style="margin:6px 0">Review the exact changes below. Your uploaded file remains unchanged.</p><div id="changeDetails" aria-live="polite"></div><button class="button secondary" id="undoEdit" type="button" style="margin-top:8px">Undo last edit</button></div>
 <div id="issues"></div>
 <div class="actions"><button class="button" id="download">Download reviewed copy</button><button class="button secondary" id="report">Download issue report</button></div>
@@ -274,6 +275,30 @@ function render(result){
   $('riskDescription').textContent=modeLabel+' · '+errorCount+' errors and '+warningCount+' warnings found. This is a file-only pre-flight check, not a live-store dry run; confirm column mappings and test on staging.';
   $('filename').textContent=fileName;$('rowcount').textContent=result.data.length+' product rows · '+headers.length+' columns';
   $('errors').textContent=errorCount;$('warnings').textContent=warningCount;$('passed').textContent=result.data.length;
+  const matchingSummary=$('matchingSummary'),matchingDetails=$('matchingDetails');
+  matchingDetails.innerHTML='';
+  if(importMode==='update'){
+    const colIndex=name=>headers.findIndex(h=>h.trim().toLowerCase()===name.toLowerCase());
+    const idCol=colIndex('ID'),skuCol=colIndex('SKU'),gtinCol=colIndex('GTIN, UPC, EAN, or ISBN');
+    const counts={'ID + SKU':0,'ID only':0,'SKU only':0,'GTIN only':0,'No identifier':0};
+    result.data.forEach(row=>{
+      const id=idCol>=0?String(row[idCol]??'').trim():'';
+      const sku=skuCol>=0?String(row[skuCol]??'').trim():'';
+      const gtin=gtinCol>=0?String(row[gtinCol]??'').trim():'';
+      if(id&&sku)counts['ID + SKU']++;
+      else if(id)counts['ID only']++;
+      else if(sku)counts['SKU only']++;
+      else if(gtin)counts['GTIN only']++;
+      else counts['No identifier']++;
+    });
+    Object.entries(counts).forEach(([label,count])=>{
+      const item=document.createElement('div');item.style.cssText='padding:9px;border:1px solid #e2e9e4;border-radius:9px;background:#fff';
+      const value=document.createElement('strong');value.style.cssText='display:block;font-size:20px';value.textContent=count;
+      const caption=document.createElement('span');caption.style.cssText='font-size:12px;color:#66736d';caption.textContent=label;
+      item.append(value,caption);matchingDetails.append(item);
+    });
+    matchingSummary.style.display='block';
+  }else matchingSummary.style.display='none';
   $('changeSummary').style.display=editHistory.length?'block':'none';
   $('changeText').textContent=editHistory.length+' confirmed edit'+(editHistory.length===1?'':'s');
   $('undoEdit').disabled=!editHistory.length;
