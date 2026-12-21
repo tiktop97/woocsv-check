@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://tiktop97.github.io/woocsv-check/sitemap.xml
