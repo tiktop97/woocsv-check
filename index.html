@@ -163,25 +163,35 @@ function analyze(data){
     });
   });
 
-  const skuRowMap=new Map();
+  const skuRowMap=new Map(),idRowMap=new Map();
+  const addIndexRow=(map,key,row)=>{
+    if(!map.has(key))map.set(key,[]);
+    map.get(key).push(row);
+  };
   data.forEach((r,i)=>{
     const rowSku=String(r[col('SKU')]??'').trim();
     const rowType=String(r[col('Type')]??'').trim().toLowerCase();
     const rowId=col('ID')===undefined?'':String(r[col('ID')]??'').trim();
-    if(rowSku)skuRowMap.set(rowSku,{type:rowType,line:i+2});
-    if(rowId)skuRowMap.set('id:'+rowId,{type:rowType,line:i+2});
+    const row={type:rowType,line:i+2,data:r};
+    if(rowSku)addIndexRow(skuRowMap,rowSku,row);
+    if(rowId)addIndexRow(idRowMap,rowId,row);
   });
   data.forEach((r,i)=>{
     const type=col('Type')===undefined?'':String(r[col('Type')]??'').trim().toLowerCase();
     if(type!=='variation')return;
     const parent=col('Parent')===undefined?'':String(r[col('Parent')]??'').trim();
     if(!parent)return;
-    const key=/^id:\d+$/i.test(parent)?parent.toLowerCase():parent;
-    const parentRow=skuRowMap.get(key);
-    if(!parentRow){
+    const isId=/^id:\d+$/i.test(parent);
+    const parentMatches=(isId?idRowMap:skuRowMap).get(isId?parent.slice(3):parent)||[];
+    if(!parentMatches.length){
       add('warning',i+2,'Parent not found in this CSV','The Parent value "'+parent+'" does not match a product row in this file. It may refer to a product already in your store; verify it exists and is a variable product.','Parent');
       return;
     }
+    if(parentMatches.length>1){
+      add('error',i+2,'Variation parent reference is ambiguous','The Parent value "'+parent+'" matches multiple rows in this CSV (rows '+parentMatches.map(x=>x.line).join(', ')+'). WooCommerce may attach the variation incorrectly. Give each parent a unique SKU or use the correct product ID.','Parent');
+      return;
+    }
+    const parentRow=parentMatches[0];
     if(parentRow.type!=='variable'){
       add('error',i+2,'Variation parent is not a variable product','The Parent value "'+parent+'" points to row '+parentRow.line+', whose Type is "'+parentRow.type+'". A variation must belong to a variable product.','Parent');
     }
