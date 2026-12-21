@@ -29,7 +29,9 @@ const tests = [
   { name: 'update mode warns about blank mapped customs fields', mode: 'update', input: 'ID,Type,SKU,Name,Published,Country of origin\n101,simple,A,Item,1,', expectedWarnings: 2, required: ['Blank mapped customs field may clear existing data'] },
   { name: 'create mode does not show update-only blank customs warnings', mode: 'create', input: 'ID,Type,SKU,Name,Published,Country of origin\n101,simple,A,Item,1,', expectedWarnings: 0 },
   { name: 'update mode warns that GTIN is ignored when SKU is supplied', mode: 'update', input: 'Type,SKU,Name,Published,"GTIN, UPC, EAN, or ISBN"\nsimple,SKU-1,Item,1,0123456789012', expectedWarnings: 1, required: ['Global Unique ID will not be used for matching'] },
-  { name: 'update mode checks blank customs fields on GTIN-only files', mode: 'update', input: 'Type,SKU,Name,Published,"GTIN, UPC, EAN, or ISBN",Country of origin\nsimple,,Item,1,0123456789012,', expectedWarnings: 2, required: ['Global Unique ID matching needs extra checks', 'Blank mapped customs field may clear existing data'] }
+  { name: 'update mode checks blank customs fields on GTIN-only files', mode: 'update', input: 'Type,SKU,Name,Published,"GTIN, UPC, EAN, or ISBN",Country of origin\nsimple,,Item,1,0123456789012,', expectedWarnings: 2, required: ['Global Unique ID matching needs extra checks', 'Blank mapped customs field may clear existing data'] },
+  { name: 'update mode allows blank parent when retaining an existing variation parent', mode: 'update', input: 'Type,SKU,Name,Published,Parent\nvariation,CHILD-1,Small shirt,1,', expectedWarnings: 1, required: ['Variation parent is blank'] },
+  { name: 'new variation requires a parent reference', mode: 'create', input: 'Type,SKU,Name,Published,Parent\nvariation,CHILD-1,Small shirt,1,', expectedErrors: 1, required: ['Variation has no parent'] }
 ];
 let failed = 0;
 for (const test of tests) {
