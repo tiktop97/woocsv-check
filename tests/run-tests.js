@@ -15,7 +15,7 @@ const tests = [
   { name: 'valid simple products', input: fixtures('valid-simple.csv'), expectedErrors: 0 },
   { name: 'valid variable parent and children', input: fixtures('valid-variable.csv'), expectedErrors: 0 },
   { name: 'invalid values are detected', input: fixtures('invalid-values.csv'), expectedErrors: 9, required: ['Invalid Published value', 'Invalid commodity code format'] },
-  { name: 'relationship and duplicate SKU risks are detected', input: fixtures('invalid-relationships.csv'), expectedErrors: 2, required: ['Parent not found in this CSV', 'Duplicate SKU: CHILD-001'] },
+  { name: 'relationship and duplicate SKU risks are detected', input: fixtures('invalid-relationships.csv'), expectedErrors: 2, expectedWarnings: 1, required: ['Parent not found in this CSV', 'Duplicate SKU: CHILD-001'] },
   { name: 'quoted commas parse without column-count errors', input: fixtures('quoted-values.csv'), expectedErrors: 0, forbidden: ['Inconsistent column count'] },
   { name: 'Published true is accepted', input: 'Type,SKU,Name,Published\nsimple,T-1,Test,true', expectedErrors: 0 },
   { name: 'Published false is accepted', input: 'Type,SKU,Name,Published\nsimple,T-2,Test,false', expectedErrors: 0 },
