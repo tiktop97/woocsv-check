@@ -46,7 +46,7 @@ window.__wcFlushGoatEvents();
 <h2 style="margin-top:0">What this checker can — and cannot — verify</h2>
 <div class="features" style="margin:12px 0 0">
 <div class="feature"><b>Checks in this file</b><p>Duplicate SKUs within the CSV, required product fields, price formats, stock quantities, dimensions, variation parent references and attribute consistency, customs code/country/description formats, plus selected blank customs-field update risks.</p></div>
-<div class="feature"><b>Not checked against your store</b><p>This browser tool cannot look up existing products, confirm whether a SKU already exists in your store, or know which columns you will map in WooCommerce.</p></div>
+<div class="feature"><b>Update matching checks</b><p>When you select update mode, check repeated IDs, missing ID/SKU/GTIN identifiers, and GTIN fallback requirements. We cannot verify matches against your live store.</p></div>
 <div class="feature"><b>Still review manually</b><p>It cannot guarantee remote image downloads or validate every plugin’s custom fields. Always review the report and test a small import on staging.</p></div>
 </div>
 </section>
@@ -258,7 +258,8 @@ function scan(text){
 function render(result){
   const errorCount=issues.filter(x=>x.level==='error').length,warningCount=issues.filter(x=>x.level==='warning').length;
   $('riskHeadline').textContent=errorCount?'Import risks found — review before importing':warningCount?'Review recommended before importing':editHistory.length?'No common issues remain after your edits':'No common risks detected';
-  $('riskDescription').textContent=errorCount+' errors and '+warningCount+' warnings found. This is a pre-flight check, not a live-store dry run; confirm mappings and test on staging.';
+  const modeLabel=importMode==='update'?'Updating existing products':importMode==='create'?'Adding new products':'Import mode not selected';
+  $('riskDescription').textContent=modeLabel+' · '+errorCount+' errors and '+warningCount+' warnings found. This is a file-only pre-flight check, not a live-store dry run; confirm column mappings and test on staging.';
   $('filename').textContent=fileName;$('rowcount').textContent=result.data.length+' product rows · '+headers.length+' columns';
   $('errors').textContent=errorCount;$('warnings').textContent=warningCount;$('passed').textContent=result.data.length;
   $('changeSummary').style.display=editHistory.length?'block':'none';
