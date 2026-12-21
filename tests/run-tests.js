@@ -27,7 +27,9 @@ const tests = [
   { name: 'update mode cautions when ID and SKU are both supplied', mode: 'update', input: 'ID,Type,SKU,Name,Published\n101,simple,ABC,Item,1', expectedWarnings: 1, required: ['Both ID and SKU are supplied'] },
   { name: 'update mode detects duplicate IDs', mode: 'update', input: 'ID,Type,SKU,Name,Published\n101,simple,A,Item A,1\n101,simple,B,Item B,1', expectedErrors: 2, expectedWarnings: 2, required: ['Duplicate product ID in this file'] } ,
   { name: 'update mode warns about blank mapped customs fields', mode: 'update', input: 'ID,Type,SKU,Name,Published,Country of origin\n101,simple,A,Item,1,', expectedWarnings: 2, required: ['Blank mapped customs field may clear existing data'] },
-  { name: 'create mode does not show update-only blank customs warnings', mode: 'create', input: 'ID,Type,SKU,Name,Published,Country of origin\n101,simple,A,Item,1,', expectedWarnings: 0 }
+  { name: 'create mode does not show update-only blank customs warnings', mode: 'create', input: 'ID,Type,SKU,Name,Published,Country of origin\n101,simple,A,Item,1,', expectedWarnings: 0 },
+  { name: 'update mode warns that GTIN is ignored when SKU is supplied', mode: 'update', input: 'Type,SKU,Name,Published,"GTIN, UPC, EAN, or ISBN"\nsimple,SKU-1,Item,1,0123456789012', expectedWarnings: 1, required: ['Global Unique ID will not be used for matching'] },
+  { name: 'update mode checks blank customs fields on GTIN-only files', mode: 'update', input: 'Type,SKU,Name,Published,"GTIN, UPC, EAN, or ISBN",Country of origin\nsimple,,Item,1,0123456789012,', expectedWarnings: 2, required: ['Global Unique ID matching needs extra checks', 'Blank mapped customs field may clear existing data'] }
 ];
 let failed = 0;
 for (const test of tests) {
