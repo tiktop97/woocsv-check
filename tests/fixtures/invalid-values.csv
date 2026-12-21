@@ -1,0 +1,2 @@
+Type,SKU,Name,Published,Regular price,Stock,Stock status,Backorders allowed?,Commodity code (HS code),Country of origin,Customs description,Weight (unit)
+simple,BAD-001,Bad Sample,true,free,many,available,maybe,123,USA,This customs description is deliberately much longer than thirty five characters,heavy
