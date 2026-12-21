@@ -24,7 +24,9 @@ const tests = [
   { name: 'update mode warns when no matching identifier exists', mode: 'update', input: 'Type,SKU,Name,Published\nsimple,,Unnamed-free-product,1', expectedWarnings: 1, required: ['No product matching identifier'] },
   { name: 'update mode explains GTIN fallback', mode: 'update', input: 'Type,SKU,Name,Published,"GTIN, UPC, EAN, or ISBN"\nsimple,,GTIN item,1,0123456789012', expectedWarnings: 1, required: ['Global Unique ID matching needs extra checks'] },
   { name: 'update mode cautions when ID and SKU are both supplied', mode: 'update', input: 'ID,Type,SKU,Name,Published\n101,simple,ABC,Item,1', expectedWarnings: 1, required: ['Both ID and SKU are supplied'] },
-  { name: 'update mode detects duplicate IDs', mode: 'update', input: 'ID,Type,SKU,Name,Published\n101,simple,A,Item A,1\n101,simple,B,Item B,1', expectedErrors: 2, required: ['Duplicate product ID in this file'] }
+  { name: 'update mode detects duplicate IDs', mode: 'update', input: 'ID,Type,SKU,Name,Published\n101,simple,A,Item A,1\n101,simple,B,Item B,1', expectedErrors: 2, required: ['Duplicate product ID in this file'] } ,
+  { name: 'update mode warns about blank mapped customs fields', mode: 'update', input: 'ID,Type,SKU,Name,Published,Country of origin\n101,simple,A,Item,1,', expectedWarnings: 2, required: ['Blank mapped customs field may clear existing data'] },
+  { name: 'create mode does not show update-only blank customs warnings', mode: 'create', input: 'ID,Type,SKU,Name,Published,Country of origin\n101,simple,A,Item,1,', expectedWarnings: 0 }
 ];
 let failed = 0;
 for (const test of tests) {
