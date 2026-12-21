@@ -229,13 +229,14 @@ function analyze(data){
       if(!id&&!sku&&!gtin)add('warning',line,'No product matching identifier','This row has no ID, SKU, or Global Unique ID. In update mode WooCommerce may skip it because it cannot identify an existing product.','SKU');
       if(!id&&!sku&&gtin)add('warning',line,'Global Unique ID matching needs extra checks','WooCommerce 11.2+ can use a mapped GTIN/UPC/EAN/ISBN only when both ID and SKU are blank. Confirm your store version and map this column to Global Unique ID.','GTIN, UPC, EAN, or ISBN');
       if(id&&sku)add('warning',line,'Both ID and SKU are supplied','WooCommerce gives supplied ID/SKU identifiers precedence over Global Unique ID. This file-only checker cannot confirm that both identifiers point to the same product in your store; verify them against a destination-store export.','ID');
+      if((id||sku)&&gtin)add('warning',line,'Global Unique ID will not be used for matching','When an ID or SKU is supplied, WooCommerce does not fall back to Global Unique ID if that ID or SKU fails to match. If you intend to match by GTIN/UPC/EAN/ISBN, leave both ID and SKU blank and map this column to Global Unique ID.','GTIN, UPC, EAN, or ISBN');
     });
   }
   for(const [sku,lines] of skuCounts){
     if(lines.length>1)lines.forEach(line=>add('error',line,'Duplicate SKU: '+sku,'This SKU appears on rows '+lines.join(', ')+'. Confirm whether these rows represent distinct products or variations; each product/variation should have a unique SKU.'));
   }
   // WooCommerce documents that blank mapped customs fields clear stored values during updates.
-  const hasUpdateIdentifiers=col('ID')!==undefined||col('SKU')!==undefined;
+  const hasUpdateIdentifiers=col('ID')!==undefined||col('SKU')!==undefined||col('GTIN, UPC, EAN, or ISBN')!==undefined;
   ['Commodity code (HS code)','Country of origin','Customs description'].forEach(name=>{
     const j=col(name);
     if(importMode!=='update'||!hasUpdateIdentifiers||j===undefined)return;
