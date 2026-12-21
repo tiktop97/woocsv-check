@@ -124,8 +124,8 @@ function analyze(data){
     }
     const regular=get('Regular price'),sale=get('Sale price');
     if(regular&&sale&&/^\d+(\.\d+)?$/.test(regular)&&/^\d+(\.\d+)?$/.test(sale)&&Number(sale)>Number(regular))add('warning',line,'Sale price exceeds regular price','Confirm that the sale price is intended to be higher than the regular price.','Sale price');
-    const published=get('Published');
-    if(published&&!allowedPublished.includes(published))add('error',line,'Invalid Published value','WooCommerce accepts 1 (published), 0 (private), -1 (draft), or 2 (pending review).','Published');
+    const published=get('Published').toLowerCase();
+    if(published&&!allowedPublished.includes(published)&&!['true','false'].includes(published))add('error',line,'Invalid Published value','WooCommerce accepts 1 (published), 0 (private), -1 (draft), 2 (pending review), true (published), or false (draft).','Published');
     if(type==='variation'&&!get('Parent'))add('error',line,'Variation has no parent','A variation row needs a Parent reference to its variable product (SKU or id:123).','Parent');
     if(type==='variable'){
       const attrNames=headers.filter(h=>/^Attribute \d+ name$/i.test(h));
@@ -139,8 +139,17 @@ function analyze(data){
     const tax=get('Tax status').toLowerCase();
     if(tax&&!['taxable','shipping','none'].includes(tax))add('warning',line,'Unrecognized tax status','Check the value against your store tax configuration.','Tax status');
     headers.forEach((h,j)=>{
-      if(boolHeaders.test(h)&&String(r[j]??'').trim()!==''&&!['0','1'].includes(String(r[j]).trim()))add('error',line,'Invalid true/false value in '+h,'WooCommerce CSV boolean fields should use 1 or 0.',h);
+      const value=String(r[j]??'').trim().toLowerCase();
+      if(!boolHeaders.test(h)||!value)return;
+      const allowed=h.toLowerCase()==='backorders allowed?'?['0','1','notify']:['0','1'];
+      if(!allowed.includes(value))add('error',line,'Invalid value in '+h,h.toLowerCase()==='backorders allowed?'?'Use 1, 0, or notify for backorders.':'WooCommerce CSV boolean fields should use 1 or 0.',h);
     });
+    const hs=get('Commodity code (HS code)');
+    if(hs){const digits=hs.replace(/[\s.,-]/g,'');if(/\D/.test(digits)||digits.length<6||digits.length>14)add('error',line,'Invalid commodity code format','WooCommerce expects 6–14 digits after spaces and punctuation are removed. Check that leading zeros are preserved.','Commodity code (HS code)');}
+    const country=get('Country of origin');
+    if(country&&!/^[a-z]{2}$/i.test(country))add('error',line,'Invalid country of origin format','Use a two-letter country code, such as US or GB. This checks the format, not whether the code is officially assigned.','Country of origin');
+    const customsDescription=get('Customs description');
+    if(customsDescription.length>35)add('error',line,'Customs description is too long','WooCommerce allows a plain-text customs description of up to 35 characters.','Customs description');
   });
 
   const skuRowMap=new Map();
