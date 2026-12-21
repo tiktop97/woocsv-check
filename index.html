@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Check WooCommerce product CSV files for import errors before uploading. Private, browser-based validation.">
-<title>WooCommerce CSV Import Checker | WooCSV Check</title>
+<meta name="description" content="Find WooCommerce product CSV import risks before uploading. Check SKUs, variations, product fields and selected update hazards privately in your browser.">
+<title>WooCSV Check — WooCommerce Pre-Import Risk Checker</title>
 <style>
 :root{--ink:#17231f;--muted:#66736d;--line:#e2e9e4;--bg:#f6f8f6;--green:#176b4b;--pale:#eaf5ef;--red:#b42318;--amber:#986300}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
@@ -22,9 +22,16 @@ header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:
 <p class="privacy">🔒 <strong>Your file stays in your browser.</strong> It is processed locally and is not uploaded to a server.</p>
 <p class="hint" style="text-align:center">WooCommerce product CSV · Up to 20 MB · No account required</p>
 </section>
-<section class="panel" id="converter">
-<div class="eyebrow">Migration tool · Beta</div>
-<h2 style="margin:6px 0 8px">Shopify → WooCommerce CSV converter</h2>
+
+<section class="panel" id="results" aria-live="polite">
+<div class="result-head"><div><div class="eyebrow">Scan complete</div><h2 id="filename">Your CSV report</h2><div class="hint" id="rowcount"></div></div><button class="button secondary" id="reset">Check another file</button></div>
+<div id="riskSummary" class="stat" style="margin:20px 0;border-color:#d9e7dd;background:#f4faf6"><b id="riskHeadline" style="font-size:20px">Review your import risks</b><span id="riskDescription">A scan checks common CSV issues. It cannot inspect your live store or guarantee plugin compatibility.</span></div><div class="stats"><div class="stat"><b id="errors">0</b><span>Errors to review</span></div><div class="stat"><b id="warnings">0</b><span>Warnings</span></div><div class="stat"><b id="passed">0</b><span>Product rows scanned</span></div></div>
+<div id="issues"></div>
+<div class="actions"><button class="button" id="download">Download reviewed copy</button><button class="button secondary" id="report">Download issue report</button></div>
+<p class="hint">Your original cell contents are preserved. Only edits you explicitly confirm in the report are applied. This tool does not guarantee that WooCommerce will accept every file; test on a staging store first.</p>
+</section>
+<section class="features"><div class="feature"><b>Catch risks before import</b><p>Check common product, price, SKU and variation problems before uploading.</p></div><div class="feature"><b>Understand what to fix</b><p>Every finding explains the issue and gives a practical next step.</p></div><div class="feature"><b>Keep control of your data</b><p>Files are processed locally. Your original cell contents are preserved unless you confirm an edit.</p></div></section>
+<section class="panel" id="converter" style="margin-top:46px"><div class="eyebrow">Additional tool · Beta</div><p class="hint">For merchants moving from Shopify, a separate converter is available below. Its field coverage is limited; review every output before importing.</p><h2 style="margin:6px 0 8px">Shopify → WooCommerce CSV converter</h2>
 <p style="color:var(--muted);margin-top:0">Convert Shopify product exports into a WooCommerce-ready CSV. Conversion runs locally in your browser.</p>
 <div class="drop" id="convertDrop">
 <div style="font-size:30px">⇄</div><h2>Choose a Shopify product CSV</h2>
@@ -51,14 +58,6 @@ header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:
 <p class="hint">This beta maps common Shopify fields only. It does not transfer Shopify metafields, market-specific prices, subscription data, app data, or every shipping/tax setting. Review the output and test-import a small sample before using it on a live store.</p>
 </div>
 </section>
-<section class="panel" id="results" aria-live="polite">
-<div class="result-head"><div><div class="eyebrow">Scan complete</div><h2 id="filename">Your CSV report</h2><div class="hint" id="rowcount"></div></div><button class="button secondary" id="reset">Check another file</button></div>
-<div id="riskSummary" class="stat" style="margin:20px 0;border-color:#d9e7dd;background:#f4faf6"><b id="riskHeadline" style="font-size:20px">Review your import risks</b><span id="riskDescription">A scan checks common CSV issues. It cannot inspect your live store or guarantee plugin compatibility.</span></div><div class="stats"><div class="stat"><b id="errors">0</b><span>Errors to review</span></div><div class="stat"><b id="warnings">0</b><span>Warnings</span></div><div class="stat"><b id="passed">0</b><span>Product rows scanned</span></div></div>
-<div id="issues"></div>
-<div class="actions"><button class="button" id="download">Download reviewed copy</button><button class="button secondary" id="report">Download issue report</button></div>
-<p class="hint">Your original cell contents are preserved. Only edits you explicitly confirm in the report are applied. This tool does not guarantee that WooCommerce will accept every file; test on a staging store first.</p>
-</section>
-<section class="features"><div class="feature"><b>Find risks before import</b><p>Spot common SKU, price, stock and variation problems before uploading to WooCommerce.</p></div><div class="feature"><b>Understand the impact</b><p>Each finding explains what may go wrong and what to check next, in plain language.</p></div><div class="feature"><b>Your file stays yours</b><p>Processing happens in your browser. Review changes and download a separate copy.</p></div></section><section class="features"><div class="feature"><b>Private by design</b><p>CSV parsing and checks happen locally in this browser tab.</p></div><div class="feature"><b>Practical checks</b><p>Check WooCommerce field values, variation relationships, duplicate SKUs and malformed rows.</p></div><div class="feature"><b>Your data stays intact</b><p>Original cell contents are preserved. You choose whether to edit flagged values.</p></div></section>
 </main>
 <footer>WooCSV Check · Independent utility, not affiliated with or endorsed by WooCommerce.</footer>
 <script>
