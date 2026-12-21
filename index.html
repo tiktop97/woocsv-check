@@ -125,7 +125,7 @@ function analyze(data){
     const regular=get('Regular price'),sale=get('Sale price');
     if(regular&&sale&&/^\d+(\.\d+)?$/.test(regular)&&/^\d+(\.\d+)?$/.test(sale)&&Number(sale)>Number(regular))add('warning',line,'Sale price exceeds regular price','Confirm that the sale price is intended to be higher than the regular price.','Sale price');
     const published=get('Published').toLowerCase();
-    if(published&&!allowedPublished.includes(published)&&!['true','false'].includes(published))add('error',line,'Invalid Published value','WooCommerce accepts 1 (published), 0 (private), -1 (draft), 2 (pending review), true (published), or false (draft).','Published');
+    if(published&&!allowedPublished.includes(published))add('error',line,'Invalid Published value','Use 1 (published), 0 (private), -1 (draft), or 2 (pending review), as specified by the standard WooCommerce product CSV schema.','Published');
     if(type==='variation'&&!get('Parent'))add('error',line,'Variation has no parent','A variation row needs a Parent reference to its variable product (SKU or id:123).','Parent');
     if(type==='variable'){
       const attrNames=headers.filter(h=>/^Attribute \d+ name$/i.test(h));
