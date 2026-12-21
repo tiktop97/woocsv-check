@@ -54,7 +54,7 @@ window.__wcFlushGoatEvents();
 <section class="panel" id="results" aria-live="polite">
 <div class="result-head"><div><div class="eyebrow">Scan complete</div><h2 id="filename">Your CSV report</h2><div class="hint" id="rowcount"></div></div><button class="button secondary" id="reset">Check another file</button></div>
 <div id="riskSummary" class="stat" style="margin:20px 0;border-color:#d9e7dd;background:#f4faf6"><b id="riskHeadline" style="font-size:20px">Review your import risks</b><span id="riskDescription">A scan checks common CSV issues. It cannot inspect your live store or guarantee plugin compatibility.</span></div><div class="stats"><div class="stat"><b id="errors">0</b><span>Errors to review</span></div><div class="stat"><b id="warnings">0</b><span>Warnings</span></div><div class="stat"><b id="passed">0</b><span>Product rows scanned</span></div></div>
-<div id="changeSummary" class="stat" style="display:none;margin:14px 0"><span id="changeText"></span> <button class="button secondary" id="undoEdit" type="button" style="margin-top:8px">Undo last edit</button></div>
+<div id="changeSummary" class="stat" style="display:none;margin:14px 0"><strong id="changeText"></strong><p class="hint" style="margin:6px 0">Review the exact changes below. Your uploaded file remains unchanged.</p><div id="changeDetails" aria-live="polite"></div><button class="button secondary" id="undoEdit" type="button" style="margin-top:8px">Undo last edit</button></div>
 <div id="issues"></div>
 <div class="actions"><button class="button" id="download">Download reviewed copy</button><button class="button secondary" id="report">Download issue report</button></div>
 <p class="hint">Your original cell contents are preserved. Only edits you explicitly confirm in the report are applied. This tool does not guarantee that WooCommerce will accept every file; test on a staging store first.</p>
@@ -274,8 +274,20 @@ function render(result){
   $('filename').textContent=fileName;$('rowcount').textContent=result.data.length+' product rows · '+headers.length+' columns';
   $('errors').textContent=errorCount;$('warnings').textContent=warningCount;$('passed').textContent=result.data.length;
   $('changeSummary').style.display=editHistory.length?'block':'none';
-  $('changeText').textContent=editHistory.length+' confirmed edit'+(editHistory.length===1?'':'s')+'. Your original file is not changed.';
+  $('changeText').textContent=editHistory.length+' confirmed edit'+(editHistory.length===1?'':'s');
   $('undoEdit').disabled=!editHistory.length;
+  const changeDetails=$('changeDetails');changeDetails.innerHTML='';
+  editHistory.forEach((edit,index)=>{
+    const line=document.createElement('div');line.style.cssText='display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid #dce5df;font-size:13px';
+    const row=document.createElement('strong');row.textContent='Row '+(edit.rowIndex+2);
+    const detail=document.createElement('div');
+    const field=document.createElement('strong');field.textContent=edit.field;
+    const values=document.createElement('div');values.style.cssText='overflow-wrap:anywhere;margin-top:3px';
+    const before=document.createElement('span');before.textContent='Before: '+(edit.oldValue===''?'(blank)':edit.oldValue);
+    const after=document.createElement('span');after.textContent='After: '+(edit.newValue===''?'(blank)':edit.newValue);
+    values.append(before,document.createElement('br'),after);
+    detail.append(field,values);line.append(row,detail);changeDetails.append(line);
+  });
   const box=$('issues');box.innerHTML='';
   if(!issues.length){
     const d=document.createElement('div');d.className='issue';
