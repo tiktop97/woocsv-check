@@ -12,7 +12,24 @@ header{background:#fff;border-bottom:1px solid var(--line)}.nav,.wrap{max-width:
 .panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 8px 30px #1b35200a;margin:26px auto}.drop{border:2px dashed #b9c9bf;border-radius:14px;padding:42px 18px;text-align:center;background:#fbfdfb;cursor:pointer;transition:.15s}.drop.drag{border-color:var(--green);background:var(--pale)}.drop h2{font-size:20px;margin:8px 0}.drop p{color:var(--muted);margin:5px}.button{border:0;border-radius:9px;background:var(--green);color:#fff;padding:12px 18px;font-weight:700;cursor:pointer;font-size:15px}.button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#edf3ef;color:var(--ink)}input[type=file]{display:none}.privacy{text-align:center;color:var(--muted);font-size:13px;margin:14px 0 0}.privacy strong{color:var(--green)}
 #results{display:none}.result-head{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}.result-head h2{margin:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}.stat{background:#f7f9f7;border:1px solid var(--line);border-radius:12px;padding:15px}.stat b{font-size:28px;display:block}.stat span{font-size:13px;color:var(--muted)}.issue{border-top:1px solid var(--line);padding:15px 2px;display:grid;grid-template-columns:100px 1fr;gap:12px}.pill{font-size:12px;font-weight:800;border-radius:20px;padding:3px 9px;display:inline-block;height:max-content}.error{background:#fff0ee;color:var(--red)}.warning{background:#fff6df;color:var(--amber)}.ok{background:var(--pale);color:var(--green)}.issue p{margin:3px 0;color:var(--muted);font-size:14px}.issue strong{font-size:15px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.hint{font-size:13px;color:var(--muted)}footer{padding:35px 0 55px;color:var(--muted);font-size:13px;text-align:center}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:30px auto 55px}.feature{padding:18px}.feature b{display:block;margin-bottom:5px}.feature p{margin:0;color:var(--muted);font-size:14px}
 @media(max-width:650px){.nav,.wrap{padding:0 16px}.hero{padding:46px 0 24px}.panel{padding:17px}.drop{padding:32px 12px}.stats,.features{grid-template-columns:1fr}.issue{grid-template-columns:1fr;gap:5px}.stat{padding:10px}.stat b{font-size:24px}}
-</style></head>
+</style><script data-goatcounter="https://woocsvcheck-tiktop97.goatcounter.com/count" async src="//gc.zgo.at/count.js" onload="window.__wcFlushGoatEvents&&window.__wcFlushGoatEvents()"></script>
+<script>
+window.__wcGoatEventQueue = [];
+window.__wcTrack = function(name) {
+  if (window.goatcounter && typeof window.goatcounter.count === 'function') {
+    window.goatcounter.count({path: name, title: name.replace(/_/g, ' '), event: true, no_session: true});
+  } else {
+    window.__wcGoatEventQueue.push(name);
+  }
+};
+window.__wcFlushGoatEvents = function() {
+  if (!window.goatcounter || typeof window.goatcounter.count !== 'function') return;
+  while (window.__wcGoatEventQueue.length) {
+    window.__wcTrack(window.__wcGoatEventQueue.shift());
+  }
+};
+</script>
+</head>
 <body>
 <header><div class="nav"><div class="brand">WooCSV <span>Check</span></div><div class="tag">Private pre-import quality checks for WooCommerce</div></div></header>
 <main class="wrap">
@@ -196,16 +213,16 @@ function render(result){const errorCount=issues.filter(x=>x.level==='error').len
 function editCell(rowIndex,field){const colIndex=headers.findIndex(h=>h.toLowerCase()===field.toLowerCase());if(colIndex<0||!parsed||!parsed.data[rowIndex])return;const current=parsed.data[rowIndex][colIndex]??'';const next=window.prompt('Enter the correct value for '+field+' (row '+(rowIndex+2)+'). No value will be changed unless you confirm here.',current);if(next===null)return;parsed.data[rowIndex][colIndex]=next;analyze(parsed.data);render(parsed)}
 function csvEscape(v){v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function download(name,content){const blob=new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function handle(file){if(!file)return;if(!/\.csv$/i.test(file.name)&&file.type!=='text/csv'){alert('Please choose a .csv file.');return}if(file.size>20*1024*1024){alert('This file is over 20 MB. Try a smaller export.');return}fileName=file.name;const reader=new FileReader();reader.onload=()=>{try{parsed=scan(reader.result);render(parsed)}catch(e){alert('Could not read this CSV: '+e.message)}};reader.onerror=()=>alert('The file could not be read.');reader.readAsText(file)}
+function handle(file){if(!file)return;if(!/\.csv$/i.test(file.name)&&file.type!=='text/csv'){alert('Please choose a .csv file.');return}if(file.size>20*1024*1024){alert('This file is over 20 MB. Try a smaller export.');return}fileName=file.name;window.__wcTrack('csv_file_selected');const reader=new FileReader();reader.onload=()=>{try{parsed=scan(reader.result);window.__wcTrack('csv_scan_completed');render(parsed)}catch(e){alert('Could not read this CSV: '+e.message)}};reader.onerror=()=>alert('The file could not be read.');reader.readAsText(file)}
 $('choose').onclick=()=> $('file').click();
 $('trySample').onclick=()=>{
   const sample='Type,SKU,Name,Published,Regular price,Sale price,Parent,Attribute 1 name,Attribute 1 value(s),Attribute 1 visible,Attribute 1 global\nvariable,TSHIRT,Classic T-Shirt,1,29.99,,,Size,"S, M",1,0\nvariation,TSHIRT-S,Classic T-Shirt - Small,1,29.99,19.99,TSHIRT,Size,S,1,0\nvariation,TSHIRT-L,Classic T-Shirt - Large,1,29.99,19.99,TSHIRT,Size,XL,1,0\nvariation,TSHIRT-M,Classic T-Shirt - Medium,1,29.99,19.99,UNKNOWN-PARENT,Color,Blue,yes,0';
   fileName='woocsv-demo.csv';
-  try{parsed=scan(sample);render(parsed)}catch(e){alert('Demo could not run: '+e.message)}
+  try{parsed=scan(sample);window.__wcTrack('sample_report_opened');render(parsed)}catch(e){alert('Demo could not run: '+e.message)}
 };
 $('file').onchange=e=>handle(e.target.files[0]);$('drop').onclick=e=>{if(e.target.id!=='choose')$('file').click()};$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')};$('drop').ondragleave=()=>$('drop').classList.remove('drag');$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('drag');handle(e.dataTransfer.files[0])};
-$('download').onclick=()=>{if(!parsed)return;download('reviewed-'+fileName,[headers,...parsed.data].map(r=>r.map(csvEscape).join(',')).join('\r\n'))};
-$('report').onclick=()=>download('woocsv-issue-report.csv',['Severity,Row,Issue,Details',...issues.map(x=>[x.level,x.row,x.title,x.detail].map(csvEscape).join(','))].join('\r\n'));
+$('download').onclick=()=>{if(!parsed)return;window.__wcTrack('reviewed_copy_downloaded');download('reviewed-'+fileName,[headers,...parsed.data].map(r=>r.map(csvEscape).join(',')).join('\r\n'))};
+$('report').onclick=()=>{window.__wcTrack('issue_report_downloaded');download('woocsv-issue-report.csv',['Severity,Row,Issue,Details',...issues.map(x=>[x.level,x.row,x.title,x.detail].map(csvEscape).join(','))].join('\r\n'))};
 $('reset').onclick=()=>{$('results').style.display='none';$('file').value='';parsed=null;issues=[];window.scrollTo({top:0,behavior:'smooth'})};
 let convertedRows=[],convertedHeaders=[];
 const wooHeaders=['Type','SKU','Name','Published','Is featured?','Visibility in catalog','Short description','Description','Tax status','In stock?','Stock','Backorders allowed?','Sold individually?','Regular price','Sale price','Categories','Tags','Images','Parent','Position','Attribute 1 name','Attribute 1 value(s)','Attribute 1 visible','Attribute 1 global','Attribute 2 name','Attribute 2 value(s)','Attribute 2 visible','Attribute 2 global','Attribute 3 name','Attribute 3 value(s)','Attribute 3 visible','Attribute 3 global','GTIN, UPC, EAN, or ISBN'];
@@ -372,7 +389,7 @@ $('convertChoose').onclick=()=>$('convertFile').click();
 $('convertFile').onchange=e=>{
  const file=e.target.files[0];if(!file)return;
  if(file.size>20*1024*1024){alert('This file is over 20 MB.');return}
- const reader=new FileReader();reader.onload=()=>{try{showConversion(file.name,reader.result)}catch(err){alert('Conversion failed: '+err.message)}};reader.readAsText(file);
+ const reader=new FileReader();reader.onload=()=>{try{showConversion(file.name,reader.result);window.__wcTrack('shopify_conversion_completed')}catch(err){alert('Conversion failed: '+err.message)}};reader.readAsText(file);
 };
 $('convertDrop').ondragover=e=>{e.preventDefault();$('convertDrop').classList.add('drag')};
 $('convertDrop').ondragleave=()=>$('convertDrop').classList.remove('drag');
@@ -383,6 +400,7 @@ $('convertSample').onclick=()=>{
 };
 $('convertDownload').onclick=()=>{
  if(!convertedRows.length)return;
+ window.__wcTrack('shopify_csv_downloaded');
  const escape=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const csv=[convertedHeaders,...convertedRows].map(r=>r.map(escape).join(',')).join('\r\n');
  const blob=new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='shopify-to-woocommerce.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
