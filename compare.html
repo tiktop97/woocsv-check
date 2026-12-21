@@ -61,11 +61,11 @@ const $=id=>document.getElementById(id);
 let exportRows=[],updateRows=[],reportRows=[];
 function delimiterOf(s){const line=(s.split(/\r?\n/).find(x=>x.trim())||'');let best=',',max=-1;for(const d of [',',';','\t']){let n=0,q=false;for(let i=0;i<line.length;i++){if(line[i]==='"'){if(q&&line[i+1]==='"')i++;else q=!q}else if(line[i]===d&&!q)n++}if(n>max){max=n;best=d}}return best}
 function parseCSV(s,d){const rows=[];let row=[],v='',q=false;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='"'&&s[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"'&&v==='')q=true;else if(c===d){row.push(v);v=''}else if(c==='\n'){row.push(v.replace(/\r$/,''));rows.push(row);row=[];v=''}else v+=c}if(q)throw Error('A quoted field is not closed. Check the CSV quotation marks.');if(v.length||row.length){row.push(v.replace(/\r$/,''));rows.push(row)}return rows.filter(r=>!(r.length===1&&r[0]===''))}
-async function readFile(file){if(!file)throw Error('Choose both CSV files first.');let s=(await file.text()).replace(/^\uFEFF/,'');const d=delimiterOf(s),rows=parseCSV(s,d);if(rows.length<2)throw Error(file.name+' has no product data rows.');const headers=rows[0].map(x=>x.trim());if(headers.some(x=>!x))throw Error(file.name+' contains an empty column header.');const seen=new Set();for(const h of headers){const k=h.toLowerCase();if(seen.has(k))throw Error(file.name+' contains duplicate column headers: '+h);seen.add(k)}return {headers,rows:rows.slice(1).map(r=>Object.fromEntries(headers.map((h,i)=>[h,(r[i]??'').trim()]))) }}
+async function readFile(file){if(!file)throw Error('Choose both CSV files first.');let s=(await file.text()).replace(/^\uFEFF/,'');const d=delimiterOf(s),rows=parseCSV(s,d);if(rows.length<2)throw Error(file.name+' has no product data rows.');const headers=rows[0].map(x=>x.trim());if(headers.some(x=>!x))throw Error(file.name+' contains an empty column header.');const seen=new Set();for(const h of headers){const k=h.toLowerCase();if(seen.has(k))throw Error(file.name+' contains duplicate column headers: '+h);seen.add(k)}return {headers,rows:rows.slice(1).map(r=>Object.fromEntries(headers.map((h,i)=>[h,(r[i]??'')]))) }}
 function col(row,name){const k=Object.keys(row).find(x=>x.toLowerCase()===name.toLowerCase());return k?String(row[k]??'').trim():''}
 function keyFor(row){const id=col(row,'ID').replace(/^id:/i,'').trim(),sku=col(row,'SKU');return {id,sku}}
 function matchFiles(a,b){
- const oldUsed=new Set(),newUsed=new Set(),matches=[],ambiguous=[];
+ const oldUsed=new Set(),newUsed=new Set(),matches=[],ambiguous=[],identityConflicts=[];
  const oldIds=new Map(),oldSkus=new Map(),newIds=new Map(),newSkus=new Map();
  function index(rows,map,fn){rows.forEach((r,i)=>{const k=fn(r);if(k){if(!map.has(k))map.set(k,[]);map.get(k).push(i)}})}
  index(a.rows,oldIds,r=>keyFor(r).id);index(a.rows,oldSkus,r=>keyFor(r).sku);
@@ -74,14 +74,14 @@ function matchFiles(a,b){
  for(let ni=0;ni<b.rows.length;ni++){
   const nk=keyFor(b.rows[ni]);let oi=null,method='';
   if(nk.id){const candidates=oldIds.get(nk.id)||[];if(candidates.length===1) {oi=candidates[0];method='ID'} else if(candidates.length>1){ambiguous.push({row:b.rows[ni],ni,reason:'Duplicate ID in current export'});newUsed.add(ni);continue}}
-  if(oi===null&&nk.sku){const candidates=oldSkus.get(nk.sku)||[];if(candidates.length===1){oi=candidates[0];method='SKU'}else if(candidates.length>1){ambiguous.push({row:b.rows[ni],ni,reason:'Duplicate SKU in current export'});newUsed.add(ni);continue}}
+  if(!nk.id&&nk.sku){const candidates=oldSkus.get(nk.sku)||[];if(candidates.length===1){oi=candidates[0];method='SKU'}else if(candidates.length>1){ambiguous.push({row:b.rows[ni],ni,reason:'Duplicate SKU in current export'});newUsed.add(ni);continue}}
+  if(oi===null&&nk.id){identityConflicts.push({row:b.rows[ni],ni,reason:'ID is present but does not match a current product. WooCommerce prioritizes the supplied ID; this checker does not fall back to SKU.'});newUsed.add(ni);continue}
   if(oi!==null){
-   const ok=keyFor(a.rows[oi]);if(nk.id&&ok.id&&nk.id!==ok.id&&nk.sku&&ok.sku===nk.sku){ambiguous.push({row:b.rows[ni],ni,reason:'ID differs but SKU matches; manual identity review required'});newUsed.add(ni);continue}
    if(oldUsed.has(oi)){ambiguous.push({row:b.rows[ni],ni,reason:'More than one update row points to the same current product'});newUsed.add(ni);continue}
    add(oi,ni,method);
   }
  }
- return {matches,ambiguous,oldOnly:a.rows.map((r,i)=>({r,i})).filter(x=>!oldUsed.has(x.i)),newOnly:b.rows.map((r,i)=>({r,i})).filter(x=>!newUsed.has(x.i)&&!ambiguous.some(z=>z.ni===x.i))};
+ return {matches,ambiguous,identityConflicts,oldOnly:a.rows.map((r,i)=>({r,i})).filter(x=>!oldUsed.has(x.i)),newOnly:b.rows.map((r,i)=>({r,i})).filter(x=>!newUsed.has(x.i)&&!ambiguous.some(z=>z.ni===x.i)&&!identityConflicts.some(z=>z.ni===x.i))};
 }
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function compare(){
@@ -91,12 +91,11 @@ function compare(){
   const keys=[...new Set([...Object.keys(m.old),...Object.keys(m.next)])].filter(k=>!['id','sku'].includes(k.toLowerCase())).sort((x,y)=>x.localeCompare(y));
   const diffs=[];for(const k of keys){const before=m.old[k]??'',after=m.next[k]??'';if(before!==after){const f=k.toLowerCase();let severity='info',why='Field changed; confirm this is intentional.';
     if(before!==''&&after===''&&(/^(images?|categories|tags|description|short description|regular price|sale price|stock quantity|stock status|parent)$/.test(f))){severity='high';why='A populated value becomes blank. Check whether the importer will preserve or clear this field.'}
-    if((f==='regular price'||f==='sale price')&&Number(before)>0&&Number(after)>=0&&Number(after)<Number(before)*0.8){severity='high';why='Price drops by 20% or more. Confirm currency, decimal separator and supplier pricing.'}
+    if((f==='regular price'||f==='sale price')&&before.trim()!==''&&after.trim()!==''&&Number.isFinite(Number(before))&&Number.isFinite(Number(after))&&Number(before)>0&&Number(after)>=0&&Number(after)<Number(before)*0.8){severity='high';why='Price drops by 20% or more. Confirm currency, decimal separator and supplier pricing.'}
     if(f==='stock quantity'&&Number(before)>0&&Number(after)===0){severity='high';why='Positive stock becomes zero. Confirm this is not a feed or parsing error.'}
     if(f==='stock status'&&/instock/i.test(before)&&/outofstock/i.test(after)){severity='high';why='Product changes from in stock to out of stock.'}
     if(f==='status'&&/publish/i.test(before)&&/draft/i.test(after)){severity='high';why='Published product becomes a draft and may disappear from the storefront.'}
     if(f==='parent'){severity='high';why='Variation parent reference changes. Verify the parent ID/SKU and attributes.'}
-    if(f==='images'&&before!==''&&after===''){severity='high';why='Existing image list becomes blank; verify image retention and importer behavior.'}
     diffs.push({field:k,before,after,blank:before!==''&&after==='',severity,why})}}
   const high=diffs.filter(d=>d.severity==='high').length;
   if(diffs.length)changedCount++;
@@ -107,11 +106,12 @@ function compare(){
   for(const d of diffs){const badge=d.severity==='high'?'<span class="pill bad">HIGH RISK</span>':d.blank?'<span class="pill warn">NOW BLANK</span>':'';html+='<div class="change">'+badge+' <b>'+escapeHtml(d.field)+'</b><br>Before: '+(d.before===''?'<i>(blank)</i>':escapeHtml(d.before))+'<br>Update: '+(d.after===''?'<span class="blank">(blank)</span>':escapeHtml(d.after))+'<br><span class="hint">'+escapeHtml(d.why)+'</span></div>'}
   html+='</details>';
  }
+ for(const x of result.identityConflicts){reportRows.push({status:'ID NOT MATCHED',method:'ID',old:null,next:x.row,diffs:[],reason:x.reason});html+='<div class="change"><span class="pill bad">ID NOT MATCHED</span> Update row '+(x.ni+2)+': '+escapeHtml(x.reason)+' — '+escapeHtml(col(x.row,'Name')||col(x.row,'SKU')||'Unnamed row')+'</div>'}
  for(const x of result.ambiguous){reportRows.push({status:'AMBIGUOUS',method:'',old:null,next:x.row,diffs:[],reason:x.reason});html+='<div class="change"><span class="pill bad">AMBIGUOUS</span> Update row '+(x.ni+2)+': '+escapeHtml(x.reason)+' — '+escapeHtml(col(x.row,'Name')||col(x.row,'SKU')||'Unnamed row')+'</div>'}
  for(const x of result.newOnly){reportRows.push({status:'ONLY IN UPDATE',method:'',old:null,next:x.r,diffs:[],reason:'No unique ID or SKU match in current export'});html+='<div class="change"><span class="pill warn">ONLY IN UPDATE</span> '+escapeHtml(col(x.r,'Name')||col(x.r,'SKU')||'Update row '+(x.i+2))+' — no unique ID or SKU match in current export.</div>'}
  for(const x of result.oldOnly){reportRows.push({status:'NOT IN UPDATE',method:'',old:x.r,next:null,diffs:[],reason:'No matching update row'});html+='<div class="change"><span class="pill">NOT IN UPDATE</span> '+escapeHtml(col(x.r,'Name')||col(x.r,'SKU')||'Current row '+(x.i+2))+' — absent from the update file; this comparison does not mean it will be deleted.</div>'}
- $('matched').textContent=result.matches.length;$('changed').textContent=changedCount;$('unmatched').textContent=result.newOnly.length+result.ambiguous.length;$('missing').textContent=result.oldOnly.length;
- $('summary').textContent='Compared '+a.rows.length+' current rows with '+b.rows.length+' update rows. Matching is performed locally using unique ID first, then unique SKU; conflicts are separated for manual review.';
+ $('matched').textContent=result.matches.length;$('changed').textContent=changedCount;$('unmatched').textContent=result.newOnly.length+result.ambiguous.length+result.identityConflicts.length;$('missing').textContent=result.oldOnly.length;
+ $('summary').textContent='Compared '+a.rows.length+' current rows with '+b.rows.length+' update rows. Matching is local: a supplied ID must match by ID; SKU is used only when ID is blank. GTIN fallback is not implemented.';
  $('report').innerHTML=html||'<p>No rows to report.</p>';$('results').style.display='block';$('results').scrollIntoView({behavior:'smooth'});
 }
 function csvCell(v){const s=String(v??'');return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
