@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A practical WooCommerce CSV import checklist covering SKUs, variable products, parent references, update identifiers, blank fields and safe staging tests.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://tiktop97.github.io/woocsv-check/guides/woocommerce-csv-import-checklist.html">
+<title>WooCommerce CSV Import Checklist: 9 Checks Before Importing | WooCSV Check</title>
+<style>
+:root{color-scheme:light;--ink:#17231f;--muted:#5e6d65;--green:#176b4b;--line:#e1e9e3;--bg:#f7faf7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 system-ui,-apple-system,Segoe UI,sans-serif}header,main,footer{max-width:820px;margin:auto;padding:0 22px}header{padding-top:26px}a{color:var(--green)}.brand{font-weight:800;text-decoration:none;font-size:19px}.hero{padding:54px 0 28px}.eyebrow{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--green);font-weight:800}h1{font-size:clamp(34px,7vw,48px);line-height:1.12;letter-spacing:-1.5px;margin:12px 0}h2{font-size:24px;line-height:1.25;margin-top:38px}p,li{color:#34443b}.intro{font-size:19px;color:var(--muted)}.cta{display:inline-block;background:var(--green);color:white;padding:12px 18px;border-radius:9px;text-decoration:none;font-weight:700;margin:10px 0 4px}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:20px 0}.muted{color:var(--muted);font-size:14px}code{background:#edf3ef;padding:2px 5px;border-radius:4px}footer{padding-top:35px;padding-bottom:55px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<header><a class="brand" href="../">WooCSV Check</a></header>
+<main>
+<section class="hero">
+<div class="eyebrow">WooCommerce import guide</div>
+<h1>WooCommerce CSV import checklist: 9 checks before you import</h1>
+<p class="intro">A product CSV can look tidy and still cause problems when it updates a live catalog. Use this checklist to catch common file-level issues and reduce avoidable surprises.</p>
+<a class="cta" href="../">Check your CSV for common risks →</a>
+<p class="muted">This guide covers checks you can make in the file. It cannot confirm what exists in your store or replace a staging import.</p>
+</section>
+
+<h2>1. Confirm the file is really a WooCommerce product export</h2>
+<p>Check the header row before reviewing individual products. A standard product CSV commonly includes fields such as <code>Type</code>, <code>SKU</code>, <code>Name</code>, <code>Published</code>, prices, stock fields, categories, images and variation attributes. Column names and available fields can vary with extensions and custom workflows.</p>
+
+<h2>2. Look for duplicate or inconsistent SKUs</h2>
+<p>SKUs are often used to identify products and variations during catalog maintenance. Search for repeated non-empty SKUs in the file, including parent and variation rows. Do not assume that a repeated value is harmless: confirm whether each row is meant to represent a distinct item.</p>
+
+<h2>3. Check every variation's parent reference</h2>
+<p>A variation row should point to its intended variable product. Review the <code>Parent</code> value and confirm it uses the right SKU or an <code>id:123</code>-style product ID. A file-only checker can compare references within the uploaded CSV, but a reference missing from that file may still exist in the destination store.</p>
+
+<h2>4. Compare variation attributes with the parent</h2>
+<p>For each variation, compare attribute names and values with the parent variable product. Watch for spelling differences, inconsistent capitalization, missing options and values that are not listed on the parent row. These inconsistencies can make a variation difficult to associate with the intended product.</p>
+
+<h2>5. Validate prices and stock values</h2>
+<p>Check that regular and sale prices are numeric and non-negative, and review sale prices that exceed regular prices. Confirm stock quantities are numeric where expected and that stock status values use the expected WooCommerce terms. Also check whether inventory is managed at the parent or variation level in your store.</p>
+
+<h2>6. Treat update files differently from new-product files</h2>
+<p>Before updating existing products, decide how each row will identify its destination: product ID, SKU or (in supported WooCommerce versions and configurations) Global Unique ID. Do not assume that an ID and SKU in the same row refer to the same product. Compare them with a fresh export from the destination store whenever possible.</p>
+
+<h2>7. Review blank mapped fields before updating</h2>
+<p>A blank cell is not always the same as “leave the current value unchanged.” Depending on the field and importer mapping, importing a blank value can clear existing data. WooCommerce documents this behavior for selected customs fields such as commodity code, country of origin and customs description. If you need to preserve existing values, review the mapping and whether the column should be excluded from the import.</p>
+
+<h2>8. Check images and extension-specific fields separately</h2>
+<p>A CSV scan cannot guarantee that remote image URLs are reachable, that images will download, or that plugin-specific metadata will import correctly. Review image URLs, custom columns, tax settings, shipping fields and any extension documentation that applies to your store.</p>
+
+<h2>9. Test a small batch on staging and keep a backup</h2>
+<p>Before a production import, back up the store and test a small representative sample on a staging site. Verify product matches, parent-child relationships, prices, stock, images and any custom fields after import. A successful file scan is not proof that the live import will behave as expected.</p>
+
+<div class="card">
+<strong>Use a pre-import check, then verify in your own store</strong>
+<p>WooCSV Check reviews selected risks in a product CSV locally in your browser. It does not connect to your store, inspect your importer settings or guarantee that every issue will be detected.</p>
+<a class="cta" href="../">Open the free WooCSV Check tool →</a>
+</div>
+
+<h2>Frequently asked questions</h2>
+<h3>Can a CSV checker guarantee a safe WooCommerce import?</h3>
+<p>No. A file checker can identify selected structural and data risks, but it cannot see the destination store, importer mapping, installed extensions or remote image availability. Always test on staging.</p>
+<h3>Can I check an update CSV without connecting my store?</h3>
+<p>Yes, you can run file-only checks without sharing store credentials. However, without a current destination-store export or a store connection, the checker cannot confirm whether IDs, SKUs or GTINs match real products.</p>
+<h3>Does a blank cell always erase an existing value?</h3>
+<p>No. The effect depends on the field and how the importer maps it. Treat blank mapped fields as something to verify rather than assuming they always preserve or always erase existing data.</p>
+
+<p class="muted">WooCSV Check is an independent community utility and is not affiliated with or endorsed by WooCommerce.</p>
+</main>
+<footer><a href="../">WooCSV Check home</a> · <a href="https://github.com/tiktop97/woocsv-check">Source code</a></footer>
+</body>
+</html>
