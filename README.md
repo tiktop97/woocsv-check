@@ -32,6 +32,10 @@ This is a **file-based pre-flight checker**, not a live-store dry run. It cannot
 
 WooCommerce merchants and ecommerce operators who prepare or update product catalogs using CSV files.
 
+## Find WooCSV Check
+
+- [TechTools Launchpad listing](https://techtools.cz/tools/launchpad/?tool=24960)
+
 ## Feedback and support
 
 - [Report a bug](https://github.com/tiktop97/woocsv-check/issues/new?template=bug_report.md)
