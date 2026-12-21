@@ -53,6 +53,7 @@ window.__wcFlushGoatEvents();
 <section class="panel" id="results" aria-live="polite">
 <div class="result-head"><div><div class="eyebrow">Scan complete</div><h2 id="filename">Your CSV report</h2><div class="hint" id="rowcount"></div></div><button class="button secondary" id="reset">Check another file</button></div>
 <div id="riskSummary" class="stat" style="margin:20px 0;border-color:#d9e7dd;background:#f4faf6"><b id="riskHeadline" style="font-size:20px">Review your import risks</b><span id="riskDescription">A scan checks common CSV issues. It cannot inspect your live store or guarantee plugin compatibility.</span></div><div class="stats"><div class="stat"><b id="errors">0</b><span>Errors to review</span></div><div class="stat"><b id="warnings">0</b><span>Warnings</span></div><div class="stat"><b id="passed">0</b><span>Product rows scanned</span></div></div>
+<div id="changeSummary" class="stat" style="display:none;margin:14px 0"><span id="changeText"></span> <button class="button secondary" id="undoEdit" type="button" style="margin-top:8px">Undo last edit</button></div>
 <div id="issues"></div>
 <div class="actions"><button class="button" id="download">Download reviewed copy</button><button class="button secondary" id="report">Download issue report</button></div>
 <p class="hint">Your original cell contents are preserved. Only edits you explicitly confirm in the report are applied. This tool does not guarantee that WooCommerce will accept every file; test on a staging store first.</p>
@@ -88,7 +89,7 @@ window.__wcFlushGoatEvents();
 </main>
 <footer>WooCSV Check · Independent utility, not affiliated with or endorsed by WooCommerce. · <a href="https://github.com/tiktop97/woocsv-check/issues/new" target="_blank" rel="noopener">Send feedback / report a problem</a></footer>
 <script>
-const $=id=>document.getElementById(id);let parsed=null,issues=[],headers=[],fileName='products.csv';
+const $=id=>document.getElementById(id);let parsed=null,issues=[],headers=[],fileName='products.csv',editHistory=[];
 function parseCSV(text,delimiter){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else if(c==='"'&&field==='')quoted=true;else if(c===delimiter){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}else field+=c}if(field.length||row.length){row.push(field.replace(/\r$/,''));rows.push(row)}if(quoted)throw Error('A quoted CSV field is not closed. Check quotation marks in your file.');return rows.filter(r=>!(r.length===1&&r[0]===''))}
 function detectDelimiter(s){const line=(s.split(/\r?\n/).find(x=>x.trim())||'');let best=',',max=-1;for(const d of [',',';','\t']){let n=0,q=false;for(const c of line){if(c==='"')q=!q;else if(c===d&&!q)n++}if(n>max){max=n;best=d}}return best}
 function add(level,row,title,detail,field=null){issues.push({level,row,title,detail,field})}
@@ -237,8 +238,58 @@ function scan(text){
   });
   return {headers,data};
 }
-function render(result){const errorCount=issues.filter(x=>x.level==='error').length,warningCount=issues.filter(x=>x.level==='warning').length;$('riskHeadline').textContent=errorCount?'Import risks found — review before importing':warningCount?'Review recommended before importing':'No common risks detected';$('riskDescription').textContent=errorCount+' errors and '+warningCount+' warnings found. This is a pre-flight check, not a live-store dry run; confirm mappings and test on staging.';$('filename').textContent=fileName;$('rowcount').textContent=result.data.length+' product rows · '+headers.length+' columns';$('errors').textContent=issues.filter(x=>x.level==='error').length;$('warnings').textContent=issues.filter(x=>x.level==='warning').length;$('passed').textContent=result.data.length;const box=$('issues');box.innerHTML='';if(!issues.length){const d=document.createElement('div');d.className='issue';d.innerHTML='<span class="pill ok">Looks good</span><div><strong>No common issues found</strong><p>Review the file and test import on a staging store before using it on a live store.</p></div>';box.append(d)}else issues.forEach(x=>{const d=document.createElement('div');d.className='issue';const badge=document.createElement('span');badge.className='pill '+x.level;badge.textContent=x.level.toUpperCase()+' · Row '+x.row;const body=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p');title.textContent=x.title;desc.textContent=x.detail;body.append(title,desc);if(x.field&&Number.isInteger(Number(x.row))){const btn=document.createElement('button');btn.className='button secondary';btn.style.marginTop='8px';btn.style.padding='7px 12px';btn.style.fontSize='13px';btn.textContent='Edit '+x.field;btn.onclick=()=>editCell(Number(x.row)-2,x.field);body.append(btn)}d.append(badge,body);box.append(d)});$('results').style.display='block';$('results').scrollIntoView({behavior:'smooth',block:'start'})}
-function editCell(rowIndex,field){const colIndex=headers.findIndex(h=>h.toLowerCase()===field.toLowerCase());if(colIndex<0||!parsed||!parsed.data[rowIndex])return;const current=parsed.data[rowIndex][colIndex]??'';const next=window.prompt('Enter the correct value for '+field+' (row '+(rowIndex+2)+'). No value will be changed unless you confirm here.',current);if(next===null)return;parsed.data[rowIndex][colIndex]=next;analyze(parsed.data);render(parsed)}
+function render(result){
+  const errorCount=issues.filter(x=>x.level==='error').length,warningCount=issues.filter(x=>x.level==='warning').length;
+  $('riskHeadline').textContent=errorCount?'Import risks found — review before importing':warningCount?'Review recommended before importing':editHistory.length?'No common issues remain after your edits':'No common risks detected';
+  $('riskDescription').textContent=errorCount+' errors and '+warningCount+' warnings found. This is a pre-flight check, not a live-store dry run; confirm mappings and test on staging.';
+  $('filename').textContent=fileName;$('rowcount').textContent=result.data.length+' product rows · '+headers.length+' columns';
+  $('errors').textContent=errorCount;$('warnings').textContent=warningCount;$('passed').textContent=result.data.length;
+  $('changeSummary').style.display=editHistory.length?'block':'none';
+  $('changeText').textContent=editHistory.length+' confirmed edit'+(editHistory.length===1?'':'s')+'. Your original file is not changed.';
+  $('undoEdit').disabled=!editHistory.length;
+  const box=$('issues');box.innerHTML='';
+  if(!issues.length){
+    const d=document.createElement('div');d.className='issue';
+    const badge=document.createElement('span');badge.className='pill ok';badge.textContent='Looks good';
+    const body=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p');
+    title.textContent=editHistory.length?'No common issues remain':'No common issues found';
+    desc.textContent=editHistory.length?'Your confirmed edits have been checked again. Review the file and test import on staging before using it on a live store.':'Review the file and test import on a staging store before using it on a live store.';
+    body.append(title,desc);d.append(badge,body);box.append(d);
+  }else issues.forEach(x=>{
+    const d=document.createElement('div');d.className='issue';
+    const badge=document.createElement('span');badge.className='pill '+x.level;badge.textContent=x.level.toUpperCase()+' · Row '+x.row;
+    const body=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p');
+    title.textContent=x.title;desc.textContent=x.detail;body.append(title,desc);
+    if(x.field&&Number.isInteger(Number(x.row))&&Number(x.row)>=2){
+      const btn=document.createElement('button');btn.className='button secondary';btn.style.marginTop='8px';btn.style.padding='7px 12px';btn.style.fontSize='13px';btn.textContent='Edit '+x.field;
+      btn.onclick=()=>editCell(Number(x.row)-2,x.field,body);body.append(btn);
+    }
+    d.append(badge,body);box.append(d);
+  });
+  $('results').style.display='block';$('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function editCell(rowIndex,field,container){
+  const colIndex=headers.findIndex(h=>h.toLowerCase()===field.toLowerCase());
+  if(colIndex<0||!parsed||!parsed.data[rowIndex]||container.querySelector('.inline-editor'))return;
+  const current=parsed.data[rowIndex][colIndex]??'';
+  const editor=document.createElement('div');editor.className='inline-editor';editor.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px';
+  const label=document.createElement('label');label.textContent='Correct value';label.style.cssText='font-size:13px;font-weight:700;width:100%';
+  const input=document.createElement('input');input.type='text';input.value=current;input.setAttribute('aria-label','Correct value for '+field);input.style.cssText='flex:1;min-width:160px;padding:10px;border:1px solid #b9c9bf;border-radius:8px;font:inherit';
+  const save=document.createElement('button');save.type='button';save.className='button';save.textContent='Save and re-check';save.style.cssText='padding:9px 12px;font-size:13px';
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='button secondary';cancel.textContent='Cancel';cancel.style.cssText='padding:9px 12px;font-size:13px';
+  save.onclick=()=>{
+    const next=input.value;
+    if(next===current){editor.remove();return}
+    editHistory.push({rowIndex,colIndex,oldValue:current,newValue:next,field});
+    parsed.data[rowIndex][colIndex]=next;analyze(parsed.data);window.__wcTrack('csv_cell_edited');render(parsed);
+  };
+  cancel.onclick=()=>editor.remove();
+  editor.append(label,input,save,cancel);container.append(editor);input.focus();
+}
+function undoLastEdit(){
+  const last=editHistory.pop();if(!last||!parsed)return;
+  parsed.data[last.rowIndex][last.colIndex]=last.oldValue;analyze(parsed.data);window.__wcTrack('csv_edit_undone');render(parsed);
+}
 function csvEscape(v){v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function download(name,content){const blob=new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function handle(file){if(!file)return;if(!/\.csv$/i.test(file.name)&&file.type!=='text/csv'){alert('Please choose a .csv file.');return}if(file.size>20*1024*1024){alert('This file is over 20 MB. Try a smaller export.');return}fileName=file.name;window.__wcTrack('csv_file_selected');const reader=new FileReader();reader.onload=()=>{try{parsed=scan(reader.result);window.__wcTrack('csv_scan_completed');render(parsed)}catch(e){alert('Could not read this CSV: '+e.message)}};reader.onerror=()=>alert('The file could not be read.');reader.readAsText(file)}
@@ -250,8 +301,9 @@ $('trySample').onclick=()=>{
 };
 $('file').onchange=e=>handle(e.target.files[0]);$('drop').onclick=e=>{if(e.target.id!=='choose')$('file').click()};$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')};$('drop').ondragleave=()=>$('drop').classList.remove('drag');$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('drag');handle(e.dataTransfer.files[0])};
 $('download').onclick=()=>{if(!parsed)return;window.__wcTrack('reviewed_copy_downloaded');download('reviewed-'+fileName,[headers,...parsed.data].map(r=>r.map(csvEscape).join(',')).join('\r\n'))};
-$('report').onclick=()=>{window.__wcTrack('issue_report_downloaded');download('woocsv-issue-report.csv',['Severity,Row,Issue,Details',...issues.map(x=>[x.level,x.row,x.title,x.detail].map(csvEscape).join(','))].join('\r\n'))};
+$('report').onclick=()=>{window.__wcTrack('issue_report_downloaded');download('woocsv-issue-report.csv',['Severity,Row,Field,Issue,Details',...issues.map(x=>[x.level,x.row,x.field||'',x.title,x.detail].map(csvEscape).join(','))].join('\r\n'))};
 $('reset').onclick=()=>{$('results').style.display='none';$('file').value='';parsed=null;issues=[];window.scrollTo({top:0,behavior:'smooth'})};
+$('undoEdit').onclick=undoLastEdit;
 let convertedRows=[],convertedHeaders=[];
 const wooHeaders=['Type','SKU','Name','Published','Is featured?','Visibility in catalog','Short description','Description','Tax status','In stock?','Stock','Backorders allowed?','Sold individually?','Regular price','Sale price','Categories','Tags','Images','Parent','Position','Attribute 1 name','Attribute 1 value(s)','Attribute 1 visible','Attribute 1 global','Attribute 2 name','Attribute 2 value(s)','Attribute 2 visible','Attribute 2 global','Attribute 3 name','Attribute 3 value(s)','Attribute 3 visible','Attribute 3 global','GTIN, UPC, EAN, or ISBN'];
 function shopifyToWoo(text,customMappings=[]){
