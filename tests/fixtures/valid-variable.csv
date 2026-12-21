@@ -1,0 +1,4 @@
+Type,SKU,Name,Published,Regular price,Parent,Attribute 1 name,Attribute 1 value(s),Attribute 1 visible,Attribute 1 global,Stock
+variable,TEE-001,Classic T-Shirt,1,,,Size,"Small, Medium",1,0,
+variation,TEE-001-S,Classic T-Shirt Small,1,19.99,TEE-001,Size,Small,1,0,parent
+variation,TEE-001-M,Classic T-Shirt Medium,1,19.99,TEE-001,Size,Medium,1,0,parent
