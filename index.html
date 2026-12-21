@@ -150,6 +150,15 @@ function analyze(data){
     if(country&&!/^[a-z]{2}$/i.test(country))add('error',line,'Invalid country of origin format','Use a two-letter country code, such as US or GB. This checks the format, not whether the code is officially assigned.','Country of origin');
     const customsDescription=get('Customs description');
     if(customsDescription.length>35)add('error',line,'Customs description is too long','WooCommerce allows a plain-text customs description of up to 35 characters.','Customs description');
+    const stockQuantity=get('Stock');
+    if(stockQuantity&&stockQuantity.toLowerCase()!=='parent'&&!/^-?\d+(\.\d+)?$/.test(stockQuantity))add('error',line,'Invalid stock quantity','Use a numeric stock quantity. The special value parent is supported for variations that inherit parent stock.','Stock');
+    if(stockQuantity.toLowerCase()==='parent'&&type!=='variation')add('warning',line,'Parent stock value used on a non-variation','The special Stock value parent is intended for a variation that inherits stock from its parent.','Stock');
+    const lowStock=get('Low stock amount');
+    if(lowStock&&(!/^-?\d+(\.\d+)?$/.test(lowStock)||!Number.isFinite(Number(lowStock))))add('error',line,'Invalid low stock amount','Enter a numeric low-stock threshold.','Low stock amount');
+    ['Weight (unit)','Length (unit)','Width (unit)','Height (unit)'].forEach(field=>{
+      const value=get(field);
+      if(value&&(!/^-?\d+(\.\d+)?$/.test(value)||!Number.isFinite(Number(value))))add('error',line,'Invalid '+field.toLowerCase(),'Enter a numeric value without a unit or currency symbol.',field);
+    });
   });
 
   const skuRowMap=new Map();
