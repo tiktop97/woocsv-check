@@ -34,11 +34,20 @@ window.__wcFlushGoatEvents();
 <body>
 <header><div class="nav"><div class="brand">WooCSV <span>Check</span></div><div class="tag">Private pre-import quality checks for WooCommerce</div></div></header>
 <main class="wrap">
-<section class="hero"><div class="eyebrow">Pre-import risk check for WooCommerce</div><h1>Catch product import risks before they reach your store.</h1><p>Check SKU conflicts, broken variation links, invalid product data and risky blank fields. Get plain-language findings before you run a WooCommerce import.</p></section>
+<section class="hero"><div class="eyebrow">Pre-import risk check for WooCommerce</div><h1>Catch product import risks before they reach your store.</h1><p>Find duplicate SKUs inside your file, broken variation references, invalid product values and risky blank customs fields. Get plain-language findings before importing.</p></section>
 <section class="panel">
 <div class="drop" id="drop"><div style="font-size:32px">⇧</div><h2>Check a WooCommerce product CSV</h2><p>Drag your file here, or choose it from your device.</p><p style="margin-top:17px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap"><button class="button" id="choose">Choose CSV file</button><button class="button secondary" id="trySample" type="button">Try sample report</button></p><input id="file" type="file" accept=".csv,text/csv"></div>
 <p class="privacy">🔒 <strong>Your file stays in your browser.</strong> It is processed locally and is not uploaded to a server.</p>
 <p class="hint" style="text-align:center">WooCommerce product CSV · Up to 20 MB · No account required</p>
+</section>
+
+<section class="panel" style="margin-top:-8px">
+<h2 style="margin-top:0">What this checker can — and cannot — verify</h2>
+<div class="features" style="margin:12px 0 0">
+<div class="feature"><b>Checks in this file</b><p>Duplicate SKUs within the CSV, required product fields, price formats, stock/status values, variation parent references and attribute consistency, plus selected blank customs-field update risks.</p></div>
+<div class="feature"><b>Not checked against your store</b><p>This browser tool cannot look up existing products, confirm whether a SKU already exists in your store, or know which columns you will map in WooCommerce.</p></div>
+<div class="feature"><b>Still review manually</b><p>It cannot guarantee remote image downloads or validate every plugin’s custom fields. Always review the report and test a small import on staging.</p></div>
+</div>
 </section>
 
 <section class="panel" id="results" aria-live="polite">
@@ -77,7 +86,7 @@ window.__wcFlushGoatEvents();
 </div>
 </section>
 </main>
-<footer>WooCSV Check · Independent utility, not affiliated with or endorsed by WooCommerce.</footer>
+<footer>WooCSV Check · Independent utility, not affiliated with or endorsed by WooCommerce. · <a href="https://github.com/tiktop97/woocsv-check/issues/new" target="_blank" rel="noopener">Send feedback / report a problem</a></footer>
 <script>
 const $=id=>document.getElementById(id);let parsed=null,issues=[],headers=[],fileName='products.csv';
 function parseCSV(text,delimiter){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else if(c==='"'&&field==='')quoted=true;else if(c===delimiter){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}else field+=c}if(field.length||row.length){row.push(field.replace(/\r$/,''));rows.push(row)}if(quoted)throw Error('A quoted CSV field is not closed. Check quotation marks in your file.');return rows.filter(r=>!(r.length===1&&r[0]===''))}
